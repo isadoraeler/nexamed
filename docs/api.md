@@ -13,6 +13,7 @@
 | PATCH | /consultas/{id}/cancelar | PACIENTE | 200 | 403, 409 |
 | PATCH | /consultas/{id}/concluir | MEDICO | 200 | 403, 404 |
 | GET | /me | logado | 200 | 401 |
+| GET | /admin/ping | ADMIN | 200 | 401, 403 |
 
 
 ## Legenda dos status
@@ -145,3 +146,9 @@ Authorization: Bearer <token>
 - Confere a assinatura e a validade do token e busca o usuário no banco
 - O perfil usado nas permissões vem do banco, não do token
 - Sem token válido, as rotas protegidas respondem 401; apenas `POST /pacientes` e `POST /login` são públicas
+
+### Perfis e permissões
+- `PACIENTE`, `MEDICO` e `ADMIN`: o perfil vem do banco a cada requisição
+- **401**: token ausente, inválido ou expirado (a API não sabe quem é)
+- **403**: usuário autenticado, mas sem permissão para a rota
+- O primeiro ADMIN é criado na inicialização, só se `ADMIN_EMAIL` e `ADMIN_SENHA` estiverem definidas
