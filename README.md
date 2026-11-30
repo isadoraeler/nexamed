@@ -40,6 +40,22 @@ cd backend
 No Windows, use `.\mvnw.cmd spring-boot:run`. A API sobe em `http://localhost:8080`
 com banco H2 em memória (os dados somem ao reiniciar).
 
+### Variáveis de ambiente
+
+| Variável | Obrigatória | Para quê |
+|---|---|---|
+| `JWT_SECRET` | Sim | Chave de assinatura dos tokens (mínimo de 32 caracteres) |
+| `ADMIN_EMAIL` | Não | E-mail do administrador inicial |
+| `ADMIN_SENHA` | Não | Senha do administrador inicial (mínimo de 8 caracteres) |
+
+No PowerShell, defina-as na mesma janela em que vai rodar a API:
+```powershell
+$env:JWT_SECRET = "<um valor aleatório com 32 caracteres ou mais>"
+$env:ADMIN_EMAIL = "<e-mail do admin>"
+$env:ADMIN_SENHA = "<senha do admin>"
+```
+Nunca coloque esses valores no código nem no Git.
+
 ### Exemplo: cadastro de paciente
 `POST /pacientes`
 ```json
