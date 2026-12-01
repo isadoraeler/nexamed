@@ -1,3 +1,4 @@
+
 package com.nexamed.api.config;
 
 import com.nexamed.api.seguranca.JwtAuthenticationFilter;
@@ -19,9 +20,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 
 @EnableMethodSecurity
-@Configuration
-public class SecurityConfig {
-
 @Configuration
 public class SecurityConfig {
 
@@ -51,6 +49,7 @@ public class SecurityConfig {
             .addFilterBefore(
                     new JwtAuthenticationFilter(jwtService, usuarioDetailsService),
                     UsernamePasswordAuthenticationFilter.class);
+
         return http.build();
     }
 }
