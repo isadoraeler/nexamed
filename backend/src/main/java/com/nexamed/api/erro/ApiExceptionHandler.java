@@ -1,7 +1,9 @@
+
 package com.nexamed.api.erro;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,29 +18,38 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> tratarValidacao(MethodArgumentNotValidException ex) {
         Map<String, String> erros = new LinkedHashMap<>();
+
         ex.getBindingResult().getFieldErrors()
-            .forEach(e -> erros.put(e.getField(), e.getDefaultMessage()));
+                .forEach(e -> erros.put(e.getField(), e.getDefaultMessage()));
+
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("mensagem", "Dados inválidos");
         corpo.put("erros", erros);
+
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(corpo);
     }
 
     @ExceptionHandler(ConflitoException.class)
     public ResponseEntity<Map<String, String>> tratarConflito(ConflitoException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(Map.of("mensagem", ex.getMessage()));
+                .body(Map.of("mensagem", ex.getMessage()));
     }
 
-        @ExceptionHandler(NaoEncontradoException.class)
+    @ExceptionHandler(NaoEncontradoException.class)
     public ResponseEntity<Map<String, String>> tratarNaoEncontrado(NaoEncontradoException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-            .body(Map.of("mensagem", ex.getMessage()));
+                .body(Map.of("mensagem", ex.getMessage()));
     }
 
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<Map<String, String>> tratarAutenticacao(AuthenticationException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-            .body(Map.of("mensagem", "Credenciais inválidas"));
+                .body(Map.of("mensagem", "Credenciais inválidas"));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, String>> tratarAcessoNegado(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("mensagem", "Você não tem permissão para realizar esta operação"));
     }
 }

@@ -1,3 +1,4 @@
+
 package com.nexamed.api.seguranca;
 
 import jakarta.servlet.FilterChain;
@@ -20,22 +21,30 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UsuarioDetailsService usuarioDetailsService;
 
-    public JwtAuthenticationFilter(JwtService jwtService,
-                                   UsuarioDetailsService usuarioDetailsService) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UsuarioDetailsService usuarioDetailsService) {
         this.jwtService = jwtService;
         this.usuarioDetailsService = usuarioDetailsService;
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain) throws ServletException, IOException {
+
         String cabecalho = request.getHeader("Authorization");
 
         if (cabecalho != null && cabecalho.startsWith(PREFIXO)
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
+
             String token = cabecalho.substring(PREFIXO.length());
-            jwtService.extrairEmail(token).ifPresent(email -> autenticar(email, request));
+
+            System.out.println("JWT EMAIL: " + jwtService.extrairEmail(token));
+
+            jwtService.extrairEmail(token)
+                    .ifPresent(email -> autenticar(email, request));
         }
 
         filterChain.doFilter(request, response);
@@ -43,13 +52,28 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private void autenticar(String email, HttpServletRequest request) {
         try {
-            UserDetails detalhes = usuarioDetailsService.loadUserByUsername(email);
+            System.out.println("CARREGANDO USUARIO: " + email);
+
+            UserDetails detalhes =
+                    usuarioDetailsService.loadUserByUsername(email);
+
+            System.out.println("AUTORIDADES: " + detalhes.getAuthorities());
+
             UsernamePasswordAuthenticationToken autenticacao =
-                    new UsernamePasswordAuthenticationToken(detalhes, null, detalhes.getAuthorities());
-            autenticacao.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    new UsernamePasswordAuthenticationToken(
+                            detalhes, null, detalhes.getAuthorities());
+
+            autenticacao.setDetails(
+                    new WebAuthenticationDetailsSource().buildDetails(request));
+
             SecurityContextHolder.getContext().setAuthentication(autenticacao);
+
+            System.out.println("USUARIO AUTENTICADO: "
+                    + SecurityContextHolder.getContext()
+                    .getAuthentication().isAuthenticated());
+
         } catch (UsernameNotFoundException e) {
-            // o usuário do token não existe mais: segue sem autenticar
+            System.out.println("USUARIO NAO ENCONTRADO: " + email);
         }
     }
 }

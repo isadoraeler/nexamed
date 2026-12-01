@@ -22,6 +22,9 @@ public class UsuarioDetailsService implements UserDetailsService {
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("Credenciais inválidas"));
 
+
+        System.out.println("PERFIL DO USUARIO: " + usuario.getPerfil());
+        
         return User.withUsername(usuario.getEmail())
                 .password(usuario.getSenhaHash())
                 .roles(usuario.getPerfil().name())
