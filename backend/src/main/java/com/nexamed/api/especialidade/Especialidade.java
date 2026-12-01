@@ -28,7 +28,23 @@ public class Especialidade {
         this.duracaoMinutos = duracaoMinutos;
     }
 
-    public Long getId() { return id; }
-    public String getNome() { return nome; }
-    public int getDuracaoMinutos() { return duracaoMinutos; }
+    public Long getId() {
+        return id;
+    }
+
+    public String getNome() {
+        return nome;
+    }
+
+    public int getDuracaoMinutos() {
+        return duracaoMinutos;
+    }
+
+    public void atualizar(String nome, int duracaoMinutos) {
+        if (duracaoMinutos <= 0) {
+            throw new IllegalArgumentException("A duração da consulta deve ser maior que zero");
+        }
+        this.nome = nome;
+        this.duracaoMinutos = duracaoMinutos;
+    }
 }

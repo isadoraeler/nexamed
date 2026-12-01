@@ -14,6 +14,8 @@
 | PATCH | /consultas/{id}/concluir | MEDICO | 200 | 403, 404 |
 | GET | /me | logado | 200 | 401 |
 | GET | /admin/ping | ADMIN | 200 | 401, 403 |
+| POST | /especialidades | ADMIN | 201 | 400, 401, 403, 409 |
+| PUT | /especialidades/{id} | ADMIN | 200 | 400, 401, 403, 404, 409 |
 
 
 ## Legenda dos status
@@ -152,3 +154,43 @@ Authorization: Bearer <token>
 - **401**: token ausente, inválido ou expirado (a API não sabe quem é)
 - **403**: usuário autenticado, mas sem permissão para a rota
 - O primeiro ADMIN é criado na inicialização, só se `ADMIN_EMAIL` e `ADMIN_SENHA` estiverem definidas
+
+## Especialidades
+
+### GET /especialidades
+Rota protegida (qualquer usuário logado). Lista as especialidades em ordem alfabética.
+
+**Resposta 200**
+```json
+[
+  { "id": 1, "nome": "Cardiologia", "duracaoMinutos": 50 },
+  { "id": 2, "nome": "Clinico Geral", "duracaoMinutos": 30 }
+]
+```
+
+### POST /especialidades
+Somente ADMIN. Cria uma especialidade.
+
+**Requisição**
+```json
+{ "nome": "Cardiologia", "duracaoMinutos": 45 }
+```
+**Resposta 201**: a especialidade criada, com `id`.
+
+### PUT /especialidades/{id}
+Somente ADMIN. Altera nome e duração da especialidade.
+
+**Regras**
+- `nome`: obrigatório, até 100 caracteres; único sem diferenciar maiúsculas
+- `duracaoMinutos`: entre 5 e 480
+- Não existe exclusão de especialidade, para preservar os vínculos com médicos e consultas
+
+**Erros**
+
+| Status | Quando |
+|---|---|
+| 400 | Dados inválidos |
+| 401 | Token ausente, inválido ou expirado |
+| 403 | Usuário sem perfil ADMIN |
+| 404 | Especialidade inexistente (PUT) |
+| 409 | Já existe uma especialidade com este nome |
