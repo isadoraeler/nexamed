@@ -30,6 +30,12 @@ public class ApiExceptionHandler {
             .body(Map.of("mensagem", ex.getMessage()));
     }
 
+        @ExceptionHandler(NaoEncontradoException.class)
+    public ResponseEntity<Map<String, String>> tratarNaoEncontrado(NaoEncontradoException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(Map.of("mensagem", ex.getMessage()));
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<Map<String, String>> tratarAutenticacao(AuthenticationException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
