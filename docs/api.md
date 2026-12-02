@@ -5,7 +5,8 @@
 | POST | /pacientes | público | 201 | 400, 409 |
 | POST | /login | público | 200 | 400, 401 |
 | GET | /especialidades | logado | 200 | 401 |
-| POST | /medicos | ADMIN | 201 | 400, 403 |
+| POST | /medicos | ADMIN | 201 | 400, 401, 403, 404, 409 |
+| GET | /medicos?especialidadeId= | logado | 200 | 401, 404 |
 | POST | /horarios-atendimento | ADMIN | 201 | 400, 403, 409 |
 | GET | /medicos/{id}/horarios-disponiveis?data= | logado | 200 | 401, 404 |
 | POST | /consultas | PACIENTE | 201 | 400, 403, 409 |
@@ -194,3 +195,56 @@ Somente ADMIN. Altera nome e duração da especialidade.
 | 403 | Usuário sem perfil ADMIN |
 | 404 | Especialidade inexistente (PUT) |
 | 409 | Já existe uma especialidade com este nome |
+
+
+## Médicos
+
+### POST /medicos
+Somente ADMIN. Cadastra um médico: cria o usuário (perfil MEDICO, senha em hash BCrypt) e o médico, vinculado a uma especialidade. Se algo falhar, nada é salvo.
+
+**Requisição**
+```json
+{
+  "nome": "Dr. Carlos Teste",
+  "email": "carlos@nexamed.local",
+  "senha": "Medico1234",
+  "crm": "123456/ES",
+  "especialidadeId": 1
+}
+```
+
+**Regras**
+- `crm` no formato `123456/ES` (de 4 a 7 dígitos, barra e a sigla do estado)
+- `senha`: entre 8 e 72 caracteres
+- E-mail e CRM únicos
+
+**Resposta 201**
+```json
+{
+  "id": 1,
+  "nome": "Dr. Carlos Teste",
+  "email": "carlos@nexamed.local",
+  "crm": "123456/ES",
+  "especialidade": "Cardiologia"
+}
+```
+
+### GET /medicos?especialidadeId=
+Qualquer usuário logado. Lista os médicos em ordem alfabética; o filtro `especialidadeId` é opcional. Por privacidade, a resposta **não** traz o e-mail.
+
+**Resposta 200**
+```json
+[
+  { "id": 1, "nome": "Dr. Carlos Teste", "crm": "123456/ES", "especialidade": "Cardiologia" }
+]
+```
+
+**Erros**
+
+| Status | Quando |
+|---|---|
+| 400 | Dados inválidos (POST) |
+| 401 | Token ausente, inválido ou expirado |
+| 403 | Usuário sem perfil ADMIN (POST) |
+| 404 | Especialidade inexistente |
+| 409 | E-mail ou CRM já cadastrado (POST) |
