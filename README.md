@@ -21,7 +21,7 @@ por perfil, log de auditoria e boas práticas de LGPD.
 ## Funcionalidades (MVP)
 - [x] Cadastro de paciente com senha em hash (BCrypt), validação e aceite LGPD
 - [x] CPF mascarado nas respostas da API
-- [ ] Login com JWT
+- [x] Login com JWT
 - [ ] Controle de acesso por perfil
 - [ ] Agendamento sem conflito de horários
 - [ ] Cancelamento com regra de antecedência
