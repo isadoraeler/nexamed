@@ -41,6 +41,12 @@ public class ApiExceptionHandler {
                 .body(Map.of("mensagem", ex.getMessage()));
     }
 
+        @ExceptionHandler(RegraDeNegocioException.class)
+    public ResponseEntity<Map<String, String>> tratarRegraDeNegocio(RegraDeNegocioException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(Map.of("mensagem", ex.getMessage()));
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<Map<String, String>> tratarAutenticacao(AuthenticationException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

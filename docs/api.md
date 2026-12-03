@@ -1,4 +1,4 @@
-# Desenho da API (rascunho)
+# Desenho da API
 
 | Método | Rota | Quem acessa | Sucesso | Erros |
 |---|---|---|---|---|
@@ -7,7 +7,8 @@
 | GET | /especialidades | logado | 200 | 401 |
 | POST | /medicos | ADMIN | 201 | 400, 401, 403, 404, 409 |
 | GET | /medicos?especialidadeId= | logado | 200 | 401, 404 |
-| POST | /horarios-atendimento | ADMIN | 201 | 400, 403, 409 |
+| POST | /medicos/{id}/horarios | ADMIN | 201 | 400, 401, 403, 404, 409 |
+| GET | /medicos/{id}/horarios | logado | 200 | 401, 404 |
 | GET | /medicos/{id}/horarios-disponiveis?data= | logado | 200 | 401, 404 |
 | POST | /consultas | PACIENTE | 201 | 400, 403, 409 |
 | GET | /consultas | logado (só as suas) | 200 | 401 |
@@ -18,12 +19,10 @@
 | POST | /especialidades | ADMIN | 201 | 400, 401, 403, 409 |
 | PUT | /especialidades/{id} | ADMIN | 200 | 400, 401, 403, 404, 409 |
 
-
 ## Legenda dos status
 - 200 OK, 201 criado
 - 400 dados inválidos, 401 sem login, 403 sem permissão
 - 404 não encontrado, 409 conflito (ex.: horário já ocupado)
-
 
 ## Autenticação
 
@@ -119,7 +118,6 @@ O CPF é devolvido mascarado, e a senha nunca é devolvida.
 | 400 | Dados inválidos ou termo LGPD não aceito | `Dados inválidos`, com a lista de erros por campo |
 | 409 | E-mail ou CPF já cadastrado | `Já existe um cadastro com este e-mail` ou `Já existe um cadastro com este CPF` |
 
-
 ### GET /me
 Rota protegida (qualquer usuário logado). Devolve os dados de quem está autenticado.
 
@@ -196,7 +194,6 @@ Somente ADMIN. Altera nome e duração da especialidade.
 | 404 | Especialidade inexistente (PUT) |
 | 409 | Já existe uma especialidade com este nome |
 
-
 ## Médicos
 
 ### POST /medicos
@@ -248,3 +245,46 @@ Qualquer usuário logado. Lista os médicos em ordem alfabética; o filtro `espe
 | 403 | Usuário sem perfil ADMIN (POST) |
 | 404 | Especialidade inexistente |
 | 409 | E-mail ou CRM já cadastrado (POST) |
+
+## Horários de atendimento
+
+### POST /medicos/{id}/horarios
+Somente ADMIN. Cadastra um horário em que o médico atende em um dia da semana.
+
+**Requisição**
+```json
+{
+  "diaSemana": "MONDAY",
+  "horaInicio": "08:00",
+  "horaFim": "12:00"
+}
+```
+
+**Regras**
+- `diaSemana`: `MONDAY`, `TUESDAY`, `WEDNESDAY`, `THURSDAY`, `FRIDAY`, `SATURDAY` ou `SUNDAY`
+- `horaInicio` deve ser anterior a `horaFim`
+- Não pode sobrepor outro horário do mesmo médico no mesmo dia; horários que apenas encostam (08:00–12:00 e 12:00–14:00) são permitidos
+
+**Resposta 201**
+```json
+{
+  "id": 4,
+  "medicoId": 1,
+  "diaSemana": "THURSDAY",
+  "horaInicio": "08:00:00",
+  "horaFim": "12:00:00"
+}
+```
+
+### GET /medicos/{id}/horarios
+Qualquer usuário logado. Lista os horários do médico, ordenados de segunda a domingo e por hora de início.
+
+**Erros**
+
+| Status | Quando |
+|---|---|
+| 400 | Dados inválidos, dia inexistente ou hora de início não anterior à de fim |
+| 401 | Token ausente, inválido ou expirado |
+| 403 | Usuário sem perfil ADMIN (POST) |
+| 404 | Médico inexistente |
+| 409 | O horário se sobrepõe a outro do mesmo médico no mesmo dia |
