@@ -1,4 +1,4 @@
-# Desenho da API (rascunho)
+# Desenho da API
 
 | Método | Rota | Quem acessa | Sucesso | Erros |
 |---|---|---|---|---|
@@ -7,7 +7,8 @@
 | GET | /especialidades | logado | 200 | 401 |
 | POST | /medicos | ADMIN | 201 | 400, 401, 403, 404, 409 |
 | GET | /medicos?especialidadeId= | logado | 200 | 401, 404 |
-| POST | /horarios-atendimento | ADMIN | 201 | 400, 403, 409 |
+| POST | /medicos/{id}/horarios | ADMIN | 201 | 400, 401, 403, 404, 409 |
+| GET | /medicos/{id}/horarios | logado | 200 | 401, 404 |
 | GET | /medicos/{id}/horarios-disponiveis?data= | logado | 200 | 401, 404 |
 | POST | /consultas | PACIENTE | 201 | 400, 403, 409 |
 | GET | /consultas | logado (só as suas) | 200 | 401 |
@@ -18,123 +19,47 @@
 | POST | /especialidades | ADMIN | 201 | 400, 401, 403, 409 |
 | PUT | /especialidades/{id} | ADMIN | 200 | 400, 401, 403, 404, 409 |
 
-
 ## Legenda dos status
 - 200 OK, 201 criado
 - 400 dados inválidos, 401 sem login, 403 sem permissão
 - 404 não encontrado, 409 conflito (ex.: horário já ocupado)
 
+## Horários de atendimento
 
-## Autenticação
+Os horários são cadastrados e consultados dentro do recurso do médico. Cada horário pertence a um médico e a um dia da semana.
 
-### POST /login
-Rota pública. Autentica o usuário com e-mail e senha e devolve um token JWT.
+### POST /medicos/{id}/horarios
 
-**Requisição**
-```json
-{
-  "email": "ana@teste.com",
-  "senha": "Senha1234"
-}
-```
-
-**Resposta 200**
-```json
-{
-  "token": "<token JWT>",
-  "tipo": "Bearer",
-  "expiraEmMinutos": 60
-}
-```
-
-**Erros**
-
-| Status | Quando | Mensagem |
-|---|---|---|
-| 400 | E-mail inválido ou campo em branco | Lista de erros por campo |
-| 401 | E-mail inexistente ou senha errada | `Credenciais inválidas` (a mesma nos dois casos) |
-
-### Como usar o token
-Envie o token no cabeçalho de cada requisição às rotas protegidas:
-
-```
-Authorization: Bearer <token>
-```
-
-Exemplo no PowerShell:
-```powershell
-$resposta = Invoke-RestMethod -Method Post -Uri http://localhost:8080/login `
-  -ContentType "application/json" `
-  -Body '{"email":"ana@teste.com","senha":"Senha1234"}'
-
-$cabecalho = @{ Authorization = "Bearer $($resposta.token)" }
-```
-
-### Detalhes de segurança
-- O token expira em 60 minutos; depois disso, é preciso fazer login de novo.
-- O token carrega apenas o e-mail e o perfil. Nunca há senha ou CPF dentro dele.
-- A resposta 401 é a mesma para e-mail inexistente e para senha errada, para não revelar quais e-mails estão cadastrados.
-- A validação do token nas demais rotas será documentada junto com o filtro JWT.
-
-## Cadastro de pacientes
-
-### POST /pacientes
-Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha é salva apenas como hash BCrypt, e o aceite do termo LGPD é obrigatório.
+Somente ADMIN. Cadastra um horário de atendimento para o médico informado na rota.
 
 **Requisição**
+
 ```json
 {
-  "nome": "Ana Teste",
-  "email": "ana@teste.com",
-  "senha": "Senha1234",
-  "cpf": "98765432100",
-  "telefone": "27999990000",
-  "dataNascimento": "1998-03-10",
-  "consentimentoLgpd": true
+  "diaSemana": "MONDAY",
+  "horaInicio": "08:00",
+  "horaFim": "12:00"
 }
 ```
 
 **Regras de validação**
-- `nome`, `email`, `telefone` e `dataNascimento` são obrigatórios; o e-mail deve ser válido
-- `senha`: entre 8 e 72 caracteres
-- `cpf`: 11 dígitos, somente números
-- `dataNascimento`: data no passado
-- `consentimentoLgpd`: precisa ser `true`
+- `diaSemana`: obrigatório; utiliza os nomes em inglês do padrão Java (`MONDAY`, `TUESDAY`, `WEDNESDAY`, `THURSDAY`, `FRIDAY`, `SATURDAY`, `SUNDAY`).
+- `horaInicio`: obrigatório.
+- `horaFim`: obrigatório e deve ser posterior à hora de início.
+- O médico informado na rota precisa existir.
+- Não são permitidos horários que se sobreponham a outros horários do mesmo médico no mesmo dia.
+- Horários consecutivos são permitidos. Por exemplo, 08:00–12:00 e 12:00–14:00 podem coexistir.
+- O mesmo intervalo pode ser cadastrado em dias diferentes.
 
 **Resposta 201**
+
 ```json
 {
-  "id": 1,
-  "nome": "Ana Teste",
-  "email": "ana@teste.com",
-  "cpf": "***.654.321-**"
-}
-```
-O CPF é devolvido mascarado, e a senha nunca é devolvida.
-
-**Erros**
-
-| Status | Quando | Mensagem |
-|---|---|---|
-| 400 | Dados inválidos ou termo LGPD não aceito | `Dados inválidos`, com a lista de erros por campo |
-| 409 | E-mail ou CPF já cadastrado | `Já existe um cadastro com este e-mail` ou `Já existe um cadastro com este CPF` |
-
-
-### GET /me
-Rota protegida (qualquer usuário logado). Devolve os dados de quem está autenticado.
-
-**Requisição**
-```
-GET /me
-Authorization: Bearer <token>
-```
-
-**Resposta 200**
-```json
-{
-  "nome": "Ana Teste",
-  "email": "ana@teste.com",
-  "perfil": "PACIENTE"
+  "id": 4,
+  "medicoId": 1,
+  "diaSemana": "THURSDAY",
+  "horaInicio": "08:00:00",
+  "horaFim": "12:00:00"
 }
 ```
 
@@ -142,109 +67,45 @@ Authorization: Bearer <token>
 
 | Status | Quando |
 |---|---|
-| 401 | Token ausente, inválido, adulterado ou expirado |
-
-### Como a API valida o token
-- Um filtro lê o cabeçalho `Authorization: Bearer <token>` em toda requisição
-- Confere a assinatura e a validade do token e busca o usuário no banco
-- O perfil usado nas permissões vem do banco, não do token
-- Sem token válido, as rotas protegidas respondem 401; apenas `POST /pacientes` e `POST /login` são públicas
-
-### Perfis e permissões
-- `PACIENTE`, `MEDICO` e `ADMIN`: o perfil vem do banco a cada requisição
-- **401**: token ausente, inválido ou expirado (a API não sabe quem é)
-- **403**: usuário autenticado, mas sem permissão para a rota
-- O primeiro ADMIN é criado na inicialização, só se `ADMIN_EMAIL` e `ADMIN_SENHA` estiverem definidas
-
-## Especialidades
-
-### GET /especialidades
-Rota protegida (qualquer usuário logado). Lista as especialidades em ordem alfabética.
-
-**Resposta 200**
-```json
-[
-  { "id": 1, "nome": "Cardiologia", "duracaoMinutos": 50 },
-  { "id": 2, "nome": "Clinico Geral", "duracaoMinutos": 30 }
-]
-```
-
-### POST /especialidades
-Somente ADMIN. Cria uma especialidade.
-
-**Requisição**
-```json
-{ "nome": "Cardiologia", "duracaoMinutos": 45 }
-```
-**Resposta 201**: a especialidade criada, com `id`.
-
-### PUT /especialidades/{id}
-Somente ADMIN. Altera nome e duração da especialidade.
-
-**Regras**
-- `nome`: obrigatório, até 100 caracteres; único sem diferenciar maiúsculas
-- `duracaoMinutos`: entre 5 e 480
-- Não existe exclusão de especialidade, para preservar os vínculos com médicos e consultas
-
-**Erros**
-
-| Status | Quando |
-|---|---|
-| 400 | Dados inválidos |
+| 400 | Dados inválidos, dia da semana inválido ou hora de início igual ou posterior à hora de fim |
 | 401 | Token ausente, inválido ou expirado |
 | 403 | Usuário sem perfil ADMIN |
-| 404 | Especialidade inexistente (PUT) |
-| 409 | Já existe uma especialidade com este nome |
+| 404 | Médico inexistente |
+| 409 | Horário se sobrepõe a outro horário do mesmo médico no mesmo dia |
 
+### GET /medicos/{id}/horarios
 
-## Médicos
-
-### POST /medicos
-Somente ADMIN. Cadastra um médico: cria o usuário (perfil MEDICO, senha em hash BCrypt) e o médico, vinculado a uma especialidade. Se algo falhar, nada é salvo.
-
-**Requisição**
-```json
-{
-  "nome": "Dr. Carlos Teste",
-  "email": "carlos@nexamed.local",
-  "senha": "Medico1234",
-  "crm": "123456/ES",
-  "especialidadeId": 1
-}
-```
-
-**Regras**
-- `crm` no formato `123456/ES` (de 4 a 7 dígitos, barra e a sigla do estado)
-- `senha`: entre 8 e 72 caracteres
-- E-mail e CRM únicos
-
-**Resposta 201**
-```json
-{
-  "id": 1,
-  "nome": "Dr. Carlos Teste",
-  "email": "carlos@nexamed.local",
-  "crm": "123456/ES",
-  "especialidade": "Cardiologia"
-}
-```
-
-### GET /medicos?especialidadeId=
-Qualquer usuário logado. Lista os médicos em ordem alfabética; o filtro `especialidadeId` é opcional. Por privacidade, a resposta **não** traz o e-mail.
+Rota protegida (qualquer usuário logado). Lista os horários de atendimento do médico informado.
 
 **Resposta 200**
+
 ```json
 [
-  { "id": 1, "nome": "Dr. Carlos Teste", "crm": "123456/ES", "especialidade": "Cardiologia" }
+  {
+    "id": 2,
+    "medicoId": 1,
+    "diaSemana": "MONDAY",
+    "horaInicio": "11:00:00",
+    "horaFim": "13:00:00"
+  },
+  {
+    "id": 1,
+    "medicoId": 1,
+    "diaSemana": "MONDAY",
+    "horaInicio": "14:00:00",
+    "horaFim": "18:00:00"
+  }
 ]
 ```
+
+Os horários são apresentados em ordem crescente de dia da semana (segunda a domingo) e, dentro de cada dia, por hora de início.
 
 **Erros**
 
 | Status | Quando |
 |---|---|
-| 400 | Dados inválidos (POST) |
 | 401 | Token ausente, inválido ou expirado |
-| 403 | Usuário sem perfil ADMIN (POST) |
-| 404 | Especialidade inexistente |
-| 409 | E-mail ou CRM já cadastrado (POST) |
+| 404 | Médico inexistente |
+
+---
+
