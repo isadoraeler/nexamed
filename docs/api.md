@@ -9,7 +9,7 @@
 | GET | /medicos?especialidadeId= | logado | 200 | 401, 404 |
 | POST | /medicos/{id}/horarios | ADMIN | 201 | 400, 401, 403, 404, 409 |
 | GET | /medicos/{id}/horarios | logado | 200 | 401, 404 |
-| GET | /medicos/{id}/horarios-disponiveis?data= | logado | 200 | 401, 404 |
+| GET | /medicos/{id}/horarios-disponiveis?data= | logado | 200 | 400, 401, 404 |
 | POST | /consultas | PACIENTE | 201 | 400, 403, 409 |
 | GET | /consultas | logado (só as suas) | 200 | 401 |
 | PATCH | /consultas/{id}/cancelar | PACIENTE | 200 | 403, 409 |
@@ -288,3 +288,40 @@ Qualquer usuário logado. Lista os horários do médico, ordenados de segunda a 
 | 403 | Usuário sem perfil ADMIN (POST) |
 | 404 | Médico inexistente |
 | 409 | O horário se sobrepõe a outro do mesmo médico no mesmo dia |
+
+
+## Horários disponíveis
+
+### GET /medicos/{id}/horarios-disponiveis?data=AAAA-MM-DD
+Qualquer usuário logado. Lista os horários livres do médico em uma data.
+
+**Como é calculado**
+1. Usa os horários de atendimento do médico no dia da semana da data
+2. Divide cada período em consultas seguidas, com a duração da especialidade; só entram os horários que cabem inteiros no período
+3. Remove os horários que conflitam com consultas AGENDADAS (consultas canceladas liberam o horário)
+4. Se a data for hoje, remove os horários que já começaram (fuso de Brasília)
+
+**Exemplo de resposta 200** (especialidade de 45 minutos, atendimento das 08:00 às 12:00)
+```json
+{
+  "medicoId": 1,
+  "data": "2026-12-07",
+  "duracaoMinutos": 45,
+  "horarios": [
+    { "inicio": "08:00", "fim": "08:45" },
+    { "inicio": "08:45", "fim": "09:30" },
+    { "inicio": "09:30", "fim": "10:15" },
+    { "inicio": "10:15", "fim": "11:00" },
+    { "inicio": "11:00", "fim": "11:45" }
+  ]
+}
+```
+Dia sem atendimento devolve `horarios` vazio.
+
+**Erros**
+
+| Status | Quando |
+|---|---|
+| 400 | Data ausente, em formato inválido ou no passado |
+| 401 | Token ausente, inválido ou expirado |
+| 404 | Médico inexistente |
