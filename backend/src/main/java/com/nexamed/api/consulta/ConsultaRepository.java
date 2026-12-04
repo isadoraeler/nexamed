@@ -1,0 +1,23 @@
+package com.nexamed.api.consulta;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
+
+    @Query("""
+            select c from Consulta c
+            where c.medico.id = :medicoId
+              and c.status = :status
+              and c.dataHoraInicio >= :inicio
+              and c.dataHoraInicio < :fim
+            """)
+    List<Consulta> buscarAgendadasDoDia(@Param("medicoId") Long medicoId,
+                                        @Param("status") StatusConsulta status,
+                                        @Param("inicio") LocalDateTime inicio,
+                                        @Param("fim") LocalDateTime fim);
+}
