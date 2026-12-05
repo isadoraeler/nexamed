@@ -10,7 +10,7 @@
 | POST | /medicos/{id}/horarios | ADMIN | 201 | 400, 401, 403, 404, 409 |
 | GET | /medicos/{id}/horarios | logado | 200 | 401, 404 |
 | GET | /medicos/{id}/horarios-disponiveis?data= | logado | 200 | 400, 401, 404 |
-| POST | /consultas | PACIENTE | 201 | 400, 403, 409 |
+| POST | /consultas | PACIENTE | 201 | 400, 401, 403, 404, 409 |
 | GET | /consultas | logado (só as suas) | 200 | 401 |
 | PATCH | /consultas/{id}/cancelar | PACIENTE | 200 | 403, 409 |
 | PATCH | /consultas/{id}/concluir | MEDICO | 200 | 403, 404 |
@@ -325,3 +325,45 @@ Dia sem atendimento devolve `horarios` vazio.
 | 400 | Data ausente, em formato inválido ou no passado |
 | 401 | Token ausente, inválido ou expirado |
 | 404 | Médico inexistente |
+
+
+## Consultas
+
+### POST /consultas
+Somente PACIENTE. Agenda uma consulta com um médico. O paciente é identificado pelo token (não é enviado no corpo) e a duração vem da especialidade do médico.
+
+**Requisição**
+```json
+{
+  "medicoId": 1,
+  "dataHoraInicio": "2026-12-07T09:30:00"
+}
+```
+
+**Regras**
+- O horário deve ser futuro e coincidir com um dos horários livres do médico (`GET /medicos/{id}/horarios-disponiveis`)
+- Não pode sobrepor outra consulta AGENDADA do médico; consultas que apenas encostam são permitidas
+- Para evitar que dois pacientes marquem o mesmo horário ao mesmo tempo, o agendamento bloqueia o registro do médico durante a operação
+
+**Resposta 201**
+```json
+{
+  "id": 1,
+  "medicoId": 1,
+  "medico": "Dr. Carlos Teste",
+  "especialidade": "Cardiologia",
+  "dataHoraInicio": "2026-12-07T09:30:00",
+  "dataHoraFim": "2026-12-07T10:15:00",
+  "status": "AGENDADA"
+}
+```
+
+**Erros**
+
+| Status | Quando |
+|---|---|
+| 400 | Campos ausentes ou inválidos, horário no passado, fora do atendimento ou fora da grade de horários |
+| 401 | Token ausente, inválido ou expirado |
+| 403 | Usuário sem perfil PACIENTE |
+| 404 | Médico inexistente |
+| 409 | O horário conflita com outra consulta do médico |
