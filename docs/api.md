@@ -11,7 +11,7 @@
 | GET | /medicos/{id}/horarios | logado | 200 | 401, 404 |
 | GET | /medicos/{id}/horarios-disponiveis?data= | logado | 200 | 400, 401, 404 |
 | POST | /consultas | PACIENTE | 201 | 400, 401, 403, 404, 409 |
-| GET | /consultas | logado (só as suas) | 200 | 401 |
+| GET | /consultas | PACIENTE, MEDICO | 200 | 400, 401, 403 |
 | PATCH | /consultas/{id}/cancelar | PACIENTE | 200 | 403, 409 |
 | PATCH | /consultas/{id}/concluir | MEDICO | 200 | 403, 404 |
 | GET | /me | logado | 200 | 401 |
@@ -20,6 +20,7 @@
 | PUT | /especialidades/{id} | ADMIN | 200 | 400, 401, 403, 404, 409 |
 
 ## Legenda dos status
+
 - 200 OK, 201 criado
 - 400 dados inválidos, 401 sem login, 403 sem permissão
 - 404 não encontrado, 409 conflito (ex.: horário já ocupado)
@@ -27,9 +28,11 @@
 ## Autenticação
 
 ### POST /login
+
 Rota pública. Autentica o usuário com e-mail e senha e devolve um token JWT.
 
 **Requisição**
+
 ```json
 {
   "email": "ana@teste.com",
@@ -38,6 +41,7 @@ Rota pública. Autentica o usuário com e-mail e senha e devolve um token JWT.
 ```
 
 **Resposta 200**
+
 ```json
 {
   "token": "<token JWT>",
@@ -54,13 +58,15 @@ Rota pública. Autentica o usuário com e-mail e senha e devolve um token JWT.
 | 401 | E-mail inexistente ou senha errada | `Credenciais inválidas` (a mesma nos dois casos) |
 
 ### Como usar o token
+
 Envie o token no cabeçalho de cada requisição às rotas protegidas:
 
-```
+```text
 Authorization: Bearer <token>
 ```
 
 Exemplo no PowerShell:
+
 ```powershell
 $resposta = Invoke-RestMethod -Method Post -Uri http://localhost:8080/login `
   -ContentType "application/json" `
@@ -70,6 +76,7 @@ $cabecalho = @{ Authorization = "Bearer $($resposta.token)" }
 ```
 
 ### Detalhes de segurança
+
 - O token expira em 60 minutos; depois disso, é preciso fazer login de novo.
 - O token carrega apenas o e-mail e o perfil. Nunca há senha ou CPF dentro dele.
 - A resposta 401 é a mesma para e-mail inexistente e para senha errada, para não revelar quais e-mails estão cadastrados.
@@ -78,9 +85,11 @@ $cabecalho = @{ Authorization = "Bearer $($resposta.token)" }
 ## Cadastro de pacientes
 
 ### POST /pacientes
+
 Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha é salva apenas como hash BCrypt, e o aceite do termo LGPD é obrigatório.
 
 **Requisição**
+
 ```json
 {
   "nome": "Ana Teste",
@@ -94,6 +103,7 @@ Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha
 ```
 
 **Regras de validação**
+
 - `nome`, `email`, `telefone` e `dataNascimento` são obrigatórios; o e-mail deve ser válido
 - `senha`: entre 8 e 72 caracteres
 - `cpf`: 11 dígitos, somente números
@@ -101,6 +111,7 @@ Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha
 - `consentimentoLgpd`: precisa ser `true`
 
 **Resposta 201**
+
 ```json
 {
   "id": 1,
@@ -109,6 +120,7 @@ Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha
   "cpf": "***.654.321-**"
 }
 ```
+
 O CPF é devolvido mascarado, e a senha nunca é devolvida.
 
 **Erros**
@@ -119,15 +131,18 @@ O CPF é devolvido mascarado, e a senha nunca é devolvida.
 | 409 | E-mail ou CPF já cadastrado | `Já existe um cadastro com este e-mail` ou `Já existe um cadastro com este CPF` |
 
 ### GET /me
+
 Rota protegida (qualquer usuário logado). Devolve os dados de quem está autenticado.
 
 **Requisição**
-```
+
+```text
 GET /me
 Authorization: Bearer <token>
 ```
 
 **Resposta 200**
+
 ```json
 {
   "nome": "Ana Teste",
@@ -143,12 +158,14 @@ Authorization: Bearer <token>
 | 401 | Token ausente, inválido, adulterado ou expirado |
 
 ### Como a API valida o token
+
 - Um filtro lê o cabeçalho `Authorization: Bearer <token>` em toda requisição
 - Confere a assinatura e a validade do token e busca o usuário no banco
 - O perfil usado nas permissões vem do banco, não do token
 - Sem token válido, as rotas protegidas respondem 401; apenas `POST /pacientes` e `POST /login` são públicas
 
 ### Perfis e permissões
+
 - `PACIENTE`, `MEDICO` e `ADMIN`: o perfil vem do banco a cada requisição
 - **401**: token ausente, inválido ou expirado (a API não sabe quem é)
 - **403**: usuário autenticado, mas sem permissão para a rota
@@ -157,9 +174,11 @@ Authorization: Bearer <token>
 ## Especialidades
 
 ### GET /especialidades
+
 Rota protegida (qualquer usuário logado). Lista as especialidades em ordem alfabética.
 
 **Resposta 200**
+
 ```json
 [
   { "id": 1, "nome": "Cardiologia", "duracaoMinutos": 50 },
@@ -168,18 +187,23 @@ Rota protegida (qualquer usuário logado). Lista as especialidades em ordem alfa
 ```
 
 ### POST /especialidades
+
 Somente ADMIN. Cria uma especialidade.
 
 **Requisição**
+
 ```json
 { "nome": "Cardiologia", "duracaoMinutos": 45 }
 ```
+
 **Resposta 201**: a especialidade criada, com `id`.
 
 ### PUT /especialidades/{id}
+
 Somente ADMIN. Altera nome e duração da especialidade.
 
 **Regras**
+
 - `nome`: obrigatório, até 100 caracteres; único sem diferenciar maiúsculas
 - `duracaoMinutos`: entre 5 e 480
 - Não existe exclusão de especialidade, para preservar os vínculos com médicos e consultas
@@ -197,9 +221,11 @@ Somente ADMIN. Altera nome e duração da especialidade.
 ## Médicos
 
 ### POST /medicos
+
 Somente ADMIN. Cadastra um médico: cria o usuário (perfil MEDICO, senha em hash BCrypt) e o médico, vinculado a uma especialidade. Se algo falhar, nada é salvo.
 
 **Requisição**
+
 ```json
 {
   "nome": "Dr. Carlos Teste",
@@ -211,11 +237,13 @@ Somente ADMIN. Cadastra um médico: cria o usuário (perfil MEDICO, senha em has
 ```
 
 **Regras**
+
 - `crm` no formato `123456/ES` (de 4 a 7 dígitos, barra e a sigla do estado)
 - `senha`: entre 8 e 72 caracteres
 - E-mail e CRM únicos
 
 **Resposta 201**
+
 ```json
 {
   "id": 1,
@@ -227,9 +255,11 @@ Somente ADMIN. Cadastra um médico: cria o usuário (perfil MEDICO, senha em has
 ```
 
 ### GET /medicos?especialidadeId=
+
 Qualquer usuário logado. Lista os médicos em ordem alfabética; o filtro `especialidadeId` é opcional. Por privacidade, a resposta **não** traz o e-mail.
 
 **Resposta 200**
+
 ```json
 [
   { "id": 1, "nome": "Dr. Carlos Teste", "crm": "123456/ES", "especialidade": "Cardiologia" }
@@ -249,9 +279,11 @@ Qualquer usuário logado. Lista os médicos em ordem alfabética; o filtro `espe
 ## Horários de atendimento
 
 ### POST /medicos/{id}/horarios
+
 Somente ADMIN. Cadastra um horário em que o médico atende em um dia da semana.
 
 **Requisição**
+
 ```json
 {
   "diaSemana": "MONDAY",
@@ -261,11 +293,13 @@ Somente ADMIN. Cadastra um horário em que o médico atende em um dia da semana.
 ```
 
 **Regras**
+
 - `diaSemana`: `MONDAY`, `TUESDAY`, `WEDNESDAY`, `THURSDAY`, `FRIDAY`, `SATURDAY` ou `SUNDAY`
 - `horaInicio` deve ser anterior a `horaFim`
 - Não pode sobrepor outro horário do mesmo médico no mesmo dia; horários que apenas encostam (08:00–12:00 e 12:00–14:00) são permitidos
 
 **Resposta 201**
+
 ```json
 {
   "id": 4,
@@ -277,6 +311,7 @@ Somente ADMIN. Cadastra um horário em que o médico atende em um dia da semana.
 ```
 
 ### GET /medicos/{id}/horarios
+
 Qualquer usuário logado. Lista os horários do médico, ordenados de segunda a domingo e por hora de início.
 
 **Erros**
@@ -289,19 +324,21 @@ Qualquer usuário logado. Lista os horários do médico, ordenados de segunda a 
 | 404 | Médico inexistente |
 | 409 | O horário se sobrepõe a outro do mesmo médico no mesmo dia |
 
-
 ## Horários disponíveis
 
 ### GET /medicos/{id}/horarios-disponiveis?data=AAAA-MM-DD
+
 Qualquer usuário logado. Lista os horários livres do médico em uma data.
 
 **Como é calculado**
+
 1. Usa os horários de atendimento do médico no dia da semana da data
 2. Divide cada período em consultas seguidas, com a duração da especialidade; só entram os horários que cabem inteiros no período
 3. Remove os horários que conflitam com consultas AGENDADAS (consultas canceladas liberam o horário)
 4. Se a data for hoje, remove os horários que já começaram (fuso de Brasília)
 
 **Exemplo de resposta 200** (especialidade de 45 minutos, atendimento das 08:00 às 12:00)
+
 ```json
 {
   "medicoId": 1,
@@ -316,6 +353,7 @@ Qualquer usuário logado. Lista os horários livres do médico em uma data.
   ]
 }
 ```
+
 Dia sem atendimento devolve `horarios` vazio.
 
 **Erros**
@@ -326,13 +364,14 @@ Dia sem atendimento devolve `horarios` vazio.
 | 401 | Token ausente, inválido ou expirado |
 | 404 | Médico inexistente |
 
-
 ## Consultas
 
 ### POST /consultas
+
 Somente PACIENTE. Agenda uma consulta com um médico. O paciente é identificado pelo token (não é enviado no corpo) e a duração vem da especialidade do médico.
 
 **Requisição**
+
 ```json
 {
   "medicoId": 1,
@@ -341,17 +380,21 @@ Somente PACIENTE. Agenda uma consulta com um médico. O paciente é identificado
 ```
 
 **Regras**
+
 - O horário deve ser futuro e coincidir com um dos horários livres do médico (`GET /medicos/{id}/horarios-disponiveis`)
 - Não pode sobrepor outra consulta AGENDADA do médico; consultas que apenas encostam são permitidas
+- O paciente não pode ter duas consultas AGENDADAS que se sobreponham (409), mesmo com médicos diferentes
 - Para evitar que dois pacientes marquem o mesmo horário ao mesmo tempo, o agendamento bloqueia o registro do médico durante a operação
 
 **Resposta 201**
+
 ```json
 {
   "id": 1,
   "medicoId": 1,
   "medico": "Dr. Carlos Teste",
   "especialidade": "Cardiologia",
+  "paciente": "Ana Teste",
   "dataHoraInicio": "2026-12-07T09:30:00",
   "dataHoraFim": "2026-12-07T10:15:00",
   "status": "AGENDADA"
@@ -366,4 +409,33 @@ Somente PACIENTE. Agenda uma consulta com um médico. O paciente é identificado
 | 401 | Token ausente, inválido ou expirado |
 | 403 | Usuário sem perfil PACIENTE |
 | 404 | Médico inexistente |
-| 409 | O horário conflita com outra consulta do médico |
+| 409 | O horário conflita com outra consulta do médico ou com outra consulta AGENDADA do paciente |
+
+### GET /consultas?status=
+
+Somente PACIENTE e MEDICO. O paciente vê apenas as próprias consultas e o médico apenas as dele; o administrador recebe 403. Ordenadas por data e hora de início. O filtro `status` é opcional (`AGENDADA`, `CANCELADA` ou `CONCLUIDA`).
+
+**Resposta 200**
+
+```json
+[
+  {
+    "id": 1,
+    "medicoId": 1,
+    "medico": "Dr. Carlos Teste",
+    "especialidade": "Cardiologia",
+    "paciente": "Ana Teste",
+    "dataHoraInicio": "2026-12-14T09:30:00",
+    "dataHoraFim": "2026-12-14T10:15:00",
+    "status": "AGENDADA"
+  }
+]
+```
+
+Por privacidade, a resposta traz o nome do paciente, mas nunca o CPF.
+
+| Status | Quando |
+|---|---|
+| 400 | Valor inválido em `status` |
+| 401 | Token ausente, inválido ou expirado |
+| 403 | Usuário sem perfil PACIENTE ou MEDICO |
