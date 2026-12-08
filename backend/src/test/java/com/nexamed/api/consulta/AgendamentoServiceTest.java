@@ -1,3 +1,4 @@
+
 package com.nexamed.api.consulta;
 
 import com.nexamed.api.erro.ConflitoException;
@@ -60,6 +61,7 @@ class AgendamentoServiceTest {
                 "98765432100", "27999990000", LocalDate.of(1998, 3, 10), true);
 
         when(pacienteRepository.findByUsuarioEmail("ana@teste.com")).thenReturn(Optional.of(paciente));
+        when(pacienteRepository.buscarParaAgendar(any())).thenReturn(Optional.of(paciente));
         when(medicoRepository.buscarParaAgendar(1L)).thenReturn(Optional.of(medico));
         when(consultaRepository.save(any(Consulta.class))).thenAnswer(i -> i.getArgument(0));
     }
@@ -141,5 +143,25 @@ class AgendamentoServiceTest {
 
         assertThrows(NaoEncontradoException.class,
                 () -> service.agendar("fantasma@teste.com", pedido("2026-12-07T09:30:00")));
+    }
+
+    @Test
+    void recusaQuandoOPacienteJaTemConsultaNoMesmoHorario() {
+        horariosLivresNaSegunda("09:30");
+        when(consultaRepository.existeConflitoDoPaciente(any(), eq(StatusConsulta.AGENDADA), any(), any()))
+                .thenReturn(true);
+
+        assertThrows(ConflitoException.class,
+                () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00")));
+        verify(consultaRepository, never()).save(any());
+    }
+
+    @Test
+    void agendaQuandoOPacienteNaoTemConflito() {
+        horariosLivresNaSegunda("09:30");
+        when(consultaRepository.existeConflitoDoPaciente(any(), eq(StatusConsulta.AGENDADA), any(), any()))
+                .thenReturn(false);
+
+        assertNotNull(service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00")));
     }
 }

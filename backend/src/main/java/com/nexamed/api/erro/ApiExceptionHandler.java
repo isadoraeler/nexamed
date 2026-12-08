@@ -8,6 +8,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -29,6 +30,14 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(corpo);
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, String>> tratarParametroInvalido(
+            MethodArgumentTypeMismatchException ex) {
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("mensagem", "Parâmetro inválido: " + ex.getName()));
+    }
+
     @ExceptionHandler(ConflitoException.class)
     public ResponseEntity<Map<String, String>> tratarConflito(ConflitoException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -41,10 +50,10 @@ public class ApiExceptionHandler {
                 .body(Map.of("mensagem", ex.getMessage()));
     }
 
-        @ExceptionHandler(RegraDeNegocioException.class)
+    @ExceptionHandler(RegraDeNegocioException.class)
     public ResponseEntity<Map<String, String>> tratarRegraDeNegocio(RegraDeNegocioException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-            .body(Map.of("mensagem", ex.getMessage()));
+                .body(Map.of("mensagem", ex.getMessage()));
     }
 
     @ExceptionHandler(AuthenticationException.class)

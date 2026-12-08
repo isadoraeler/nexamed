@@ -22,8 +22,8 @@ por perfil, log de auditoria e boas práticas de LGPD.
 - [x] Cadastro de paciente com senha em hash (BCrypt), validação e aceite LGPD
 - [x] CPF mascarado nas respostas da API
 - [x] Login com JWT
-- [ ] Controle de acesso por perfil
-- [ ] Agendamento sem conflito de horários
+- [x] Controle de acesso por perfil
+- [x] Agendamento sem conflito de horários
 - [ ] Cancelamento com regra de antecedência
 - [ ] Log de auditoria
 - [ ] Front-end e deploy

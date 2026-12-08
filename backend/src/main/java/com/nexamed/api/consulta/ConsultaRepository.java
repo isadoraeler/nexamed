@@ -32,4 +32,20 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
                                    @Param("status") StatusConsulta status,
                                    @Param("inicio") LocalDateTime inicio,
                                    @Param("fim") LocalDateTime fim);
+
+    @Query("""
+            select count(c) > 0 from Consulta c
+            where c.paciente.id = :pacienteId
+              and c.status = :status
+              and c.dataHoraInicio < :fim
+              and c.dataHoraFim > :inicio
+            """)
+    boolean existeConflitoDoPaciente(@Param("pacienteId") Long pacienteId,
+                                     @Param("status") StatusConsulta status,
+                                     @Param("inicio") LocalDateTime inicio,
+                                     @Param("fim") LocalDateTime fim);
+
+    List<Consulta> findByPacienteUsuarioEmailOrderByDataHoraInicioAsc(String email);
+
+    List<Consulta> findByMedicoUsuarioEmailOrderByDataHoraInicioAsc(String email);
 }

@@ -36,11 +36,13 @@ public class AgendamentoService {
 
     @Transactional
     public Consulta agendar(String emailPaciente, ConsultaRequest dados) {
-        Paciente paciente = pacienteRepository.findByUsuarioEmail(emailPaciente)
-                .orElseThrow(() -> new NaoEncontradoException("Paciente não encontrado"));
+        Long pacienteId = pacienteRepository.findByUsuarioEmail(emailPaciente)
+                .orElseThrow(() -> new NaoEncontradoException("Paciente não encontrado"))
+                .getId();
 
-        // trava a linha do médico até o fim da transação: dois agendamentos
-        // simultâneos para o mesmo médico passam um de cada vez
+        // ordem fixa de bloqueios (primeiro o paciente, depois o médico) evita impasses (deadlock)
+        Paciente paciente = pacienteRepository.buscarParaAgendar(pacienteId)
+                .orElseThrow(() -> new NaoEncontradoException("Paciente não encontrado"));
         Medico medico = medicoRepository.buscarParaAgendar(dados.medicoId())
                 .orElseThrow(() -> new NaoEncontradoException("Médico não encontrado"));
 
@@ -64,6 +66,11 @@ public class AgendamentoService {
             }
             throw new RegraDeNegocioException(
                     "Horário indisponível: fora do atendimento do médico ou fora da grade de horários");
+        }
+
+        if (consultaRepository.existeConflitoDoPaciente(
+                paciente.getId(), StatusConsulta.AGENDADA, inicio, fim)) {
+            throw new ConflitoException("Você já tem uma consulta neste horário");
         }
 
         return consultaRepository.save(new Consulta(paciente, medico, inicio, fim));
