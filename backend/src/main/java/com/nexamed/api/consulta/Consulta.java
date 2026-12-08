@@ -1,3 +1,4 @@
+
 package com.nexamed.api.consulta;
 
 import com.nexamed.api.medico.Medico;
@@ -46,6 +47,14 @@ public class Consulta {
         this.dataHoraInicio = dataHoraInicio;
         this.dataHoraFim = dataHoraFim;
         this.status = StatusConsulta.AGENDADA;
+    }
+
+    public void cancelar() {
+        this.status = StatusConsulta.CANCELADA;
+    }
+
+    public void concluir() {
+        this.status = StatusConsulta.CONCLUIDA;
     }
 
     public Long getId() { return id; }
