@@ -1,3 +1,4 @@
+
 package com.nexamed.api.consulta;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -6,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
 
@@ -48,4 +50,8 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
     List<Consulta> findByPacienteUsuarioEmailOrderByDataHoraInicioAsc(String email);
 
     List<Consulta> findByMedicoUsuarioEmailOrderByDataHoraInicioAsc(String email);
+
+    Optional<Consulta> findByIdAndPacienteUsuarioEmail(Long id, String email);
+
+    Optional<Consulta> findByIdAndMedicoUsuarioEmail(Long id, String email);
 }

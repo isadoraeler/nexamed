@@ -12,12 +12,13 @@
 | GET | /medicos/{id}/horarios-disponiveis?data= | logado | 200 | 400, 401, 404 |
 | POST | /consultas | PACIENTE | 201 | 400, 401, 403, 404, 409 |
 | GET | /consultas | PACIENTE, MEDICO | 200 | 400, 401, 403 |
-| PATCH | /consultas/{id}/cancelar | PACIENTE | 200 | 403, 409 |
-| PATCH | /consultas/{id}/concluir | MEDICO | 200 | 403, 404 |
+| PATCH | /consultas/{id}/cancelar | PACIENTE | 200 | 401, 403, 404, 409 |
+| PATCH | /consultas/{id}/concluir | MEDICO | 200 | 401, 403, 404, 409 |
 | GET | /me | logado | 200 | 401 |
 | GET | /admin/ping | ADMIN | 200 | 401, 403 |
 | POST | /especialidades | ADMIN | 201 | 400, 401, 403, 409 |
 | PUT | /especialidades/{id} | ADMIN | 200 | 400, 401, 403, 404, 409 |
+
 
 ## Legenda dos status
 
@@ -439,3 +440,28 @@ Por privacidade, a resposta traz o nome do paciente, mas nunca o CPF.
 | 400 | Valor inválido em `status` |
 | 401 | Token ausente, inválido ou expirado |
 | 403 | Usuário sem perfil PACIENTE ou MEDICO |
+
+
+### PATCH /consultas/{id}/cancelar
+Somente PACIENTE, e apenas para as próprias consultas. Muda o status para `CANCELADA` (a consulta não é apagada) e libera o horário para novos agendamentos.
+
+**Regras**
+- Só consultas `AGENDADA` podem ser canceladas
+- O cancelamento exige no mínimo 24 horas de antecedência (exatamente 24 horas ainda é permitido)
+- Consulta de outra pessoa ou inexistente responde 404, sem revelar que ela existe
+
+### PATCH /consultas/{id}/concluir
+Somente MEDICO, e apenas para as consultas dele. Muda o status para `CONCLUIDA`.
+
+**Regras**
+- Só consultas `AGENDADA` podem ser concluídas
+- Só é possível concluir depois do horário de início
+
+**Resposta 200** (nos dois casos): a consulta atualizada, no mesmo formato do `GET /consultas`.
+
+| Status | Quando |
+|---|---|
+| 401 | Token ausente, inválido ou expirado |
+| 403 | Perfil sem permissão para a ação |
+| 404 | Consulta inexistente ou de outra pessoa |
+| 409 | Consulta que não está agendada, cancelamento com menos de 24h ou conclusão antes do início |
