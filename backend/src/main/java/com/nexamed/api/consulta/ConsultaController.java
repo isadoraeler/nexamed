@@ -1,5 +1,7 @@
 package com.nexamed.api.consulta;
 
+import com.nexamed.api.auditoria.AcaoAuditoria;
+import com.nexamed.api.auditoria.AuditoriaService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,13 +25,16 @@ public class ConsultaController {
     private final AgendamentoService agendamentoService;
     private final ConsultaService consultaService;
     private final ConsultaStatusService statusService;
+    private final AuditoriaService auditoriaService;
 
     public ConsultaController(AgendamentoService agendamentoService,
                               ConsultaService consultaService,
-                              ConsultaStatusService statusService) {
+                              ConsultaStatusService statusService,
+                              AuditoriaService auditoriaService) {
         this.agendamentoService = agendamentoService;
         this.consultaService = consultaService;
         this.statusService = statusService;
+        this.auditoriaService = auditoriaService;
     }
 
     @PostMapping
@@ -37,6 +42,8 @@ public class ConsultaController {
     public ResponseEntity<ConsultaResponse> agendar(@Valid @RequestBody ConsultaRequest dados,
                                                     Authentication autenticacao) {
         Consulta consulta = agendamentoService.agendar(autenticacao.getName(), dados);
+        auditoriaService.registrar(autenticacao.getName(),
+                AcaoAuditoria.CONSULTA_AGENDADA, "consultaId=" + consulta.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(ConsultaResponse.de(consulta));
     }
 
@@ -54,12 +61,18 @@ public class ConsultaController {
     @PatchMapping("/{id}/cancelar")
     @PreAuthorize("hasRole('PACIENTE')")
     public ConsultaResponse cancelar(@PathVariable Long id, Authentication autenticacao) {
-        return ConsultaResponse.de(statusService.cancelar(id, autenticacao.getName()));
+        Consulta consulta = statusService.cancelar(id, autenticacao.getName());
+        auditoriaService.registrar(autenticacao.getName(),
+                AcaoAuditoria.CONSULTA_CANCELADA, "consultaId=" + consulta.getId());
+        return ConsultaResponse.de(consulta);
     }
 
     @PatchMapping("/{id}/concluir")
     @PreAuthorize("hasRole('MEDICO')")
     public ConsultaResponse concluir(@PathVariable Long id, Authentication autenticacao) {
-        return ConsultaResponse.de(statusService.concluir(id, autenticacao.getName()));
+        Consulta consulta = statusService.concluir(id, autenticacao.getName());
+        auditoriaService.registrar(autenticacao.getName(),
+                AcaoAuditoria.CONSULTA_CONCLUIDA, "consultaId=" + consulta.getId());
+        return ConsultaResponse.de(consulta);
     }
 }

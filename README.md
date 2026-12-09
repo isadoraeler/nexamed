@@ -25,7 +25,7 @@ por perfil, log de auditoria e boas práticas de LGPD.
 - [x] Controle de acesso por perfil
 - [x] Agendamento sem conflito de horários
 - [x] Cancelamento com regra de antecedência
-- [ ] Log de auditoria
+- [x] Log de auditoria
 - [ ] Front-end e deploy
 
 ## Como rodar
