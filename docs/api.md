@@ -18,6 +18,7 @@
 | GET | /admin/ping | ADMIN | 200 | 401, 403 |
 | POST | /especialidades | ADMIN | 201 | 400, 401, 403, 409 |
 | PUT | /especialidades/{id} | ADMIN | 200 | 400, 401, 403, 404, 409 |
+| GET | /auditoria?acao= | ADMIN | 200 | 400, 401, 403 |
 
 
 ## Legenda dos status
@@ -465,3 +466,43 @@ Somente MEDICO, e apenas para as consultas dele. Muda o status para `CONCLUIDA`.
 | 403 | Perfil sem permissão para a ação |
 | 404 | Consulta inexistente ou de outra pessoa |
 | 409 | Consulta que não está agendada, cancelamento com menos de 24h ou conclusão antes do início |
+
+
+## Auditoria
+
+### GET /auditoria?acao=
+Somente ADMIN. Lista os últimos 100 registros de auditoria, do mais recente para o mais antigo. O filtro `acao` é opcional.
+
+**Ações registradas**
+| Ação | Quando |
+|---|---|
+| `LOGIN_SUCESSO` | Login válido |
+| `LOGIN_FALHA` | Login com e-mail ou senha inválidos (registra o e-mail informado, nunca a senha) |
+| `CONSULTA_AGENDADA` | Paciente agenda uma consulta |
+| `CONSULTA_CANCELADA` | Paciente cancela uma consulta |
+| `CONSULTA_CONCLUIDA` | Médico conclui uma consulta |
+
+Ações que falham (por exemplo, um conflito de horário) não são registradas, exceto o login.
+
+**Resposta 200**
+```json
+[
+  {
+    "id": 7,
+    "usuario": "ana@teste.com",
+    "acao": "CONSULTA_AGENDADA",
+    "detalhe": "consultaId=1",
+    "dataHora": "2026-12-09T10:15:00"
+  }
+]
+```
+
+**Privacidade e integridade**
+- O log guarda apenas o e-mail, a ação, o identificador da consulta e a data/hora: nunca senha, token ou CPF
+- Os registros são somente de acréscimo: não há rota para editar ou apagar
+
+| Status | Quando |
+|---|---|
+| 400 | Valor inválido em `acao` |
+| 401 | Token ausente, inválido ou expirado |
+| 403 | Usuário sem perfil ADMIN |
