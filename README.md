@@ -24,7 +24,7 @@ por perfil, log de auditoria e boas práticas de LGPD.
 - [x] Login com JWT
 - [x] Controle de acesso por perfil
 - [x] Agendamento sem conflito de horários
-- [ ] Cancelamento com regra de antecedência
+- [x] Cancelamento com regra de antecedência
 - [ ] Log de auditoria
 - [ ] Front-end e deploy
 
