@@ -547,3 +547,14 @@ Rota pública. Devolve o termo de consentimento que o paciente deve aceitar no c
 }
 ```
 O sistema registra se o consentimento foi dado e quando. O texto do termo é de portfólio e deve ser revisado por um profissional de direito antes de qualquer uso real.
+
+
+## CORS
+
+A API aceita chamadas de navegador apenas das origens configuradas em `app.cors.origens` (variável de ambiente `APP_CORS_ORIGENS`). Por padrão: `http://localhost:5500` e `http://127.0.0.1:5500`.
+
+- Métodos permitidos: `GET`, `POST`, `PUT`, `PATCH` e `OPTIONS`
+- Cabeçalhos permitidos: `Authorization` e `Content-Type`
+- Não há uso de cookies: a autenticação é feita pelo cabeçalho `Authorization`
+- Origens não listadas recebem 403 na verificação prévia (*preflight*)
+- Nunca é usado o coringa `*`
