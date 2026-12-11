@@ -48,6 +48,17 @@ Para testar a API localmente com dados fictícios, em outro terminal e com `ADMI
 
 O script cria pacientes, médicos, horários e faz os logins. A documentação completa das rotas está em [`docs/api.md`](docs/api.md).
 
+### Front-end
+
+Instale a extensão **Live Server** no VS Code.
+
+1. Abra a pasta `frontend` no VS Code.
+2. Clique com o botão direito em `frontend/index.html`.
+3. Selecione **Open with Live Server**.
+4. O navegador abrirá o front-end, normalmente em `http://127.0.0.1:5500/frontend/index.html`.
+
+O backend precisa estar em execução em `http://localhost:8080` para que o front-end consiga se comunicar com a API.
+
 ### Variáveis de ambiente
 
 | Variável | Obrigatória | Para quê |
@@ -55,6 +66,7 @@ O script cria pacientes, médicos, horários e faz os logins. A documentação c
 | `JWT_SECRET` | Sim | Chave de assinatura dos tokens (mínimo de 32 caracteres) |
 | `ADMIN_EMAIL` | Não | E-mail do administrador inicial |
 | `ADMIN_SENHA` | Não | Senha do administrador inicial (mínimo de 8 caracteres) |
+| `APP_CORS_ORIGENS` | Não | Origens do front-end permitidas pelo CORS, separadas por vírgula (padrão: `http://localhost:5500` e `http://127.0.0.1:5500`) |
 
 No PowerShell, defina-as na mesma janela em que vai rodar a API:
 ```powershell
