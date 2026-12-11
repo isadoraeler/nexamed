@@ -1,0 +1,60 @@
+:root {
+  --cor-principal: #0f766e;
+  --cor-principal-escura: #115e59;
+  --fundo: #f4f8f8;
+  --texto: #1f2933;
+  --borda: #d5e2e2;
+  --erro: #b42318;
+  --ok: #067647;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--texto);
+  background: var(--fundo);
+  line-height: 1.5;
+}
+
+.topo {
+  background: var(--cor-principal);
+  color: #fff;
+  padding: 1.5rem 1rem;
+  text-align: center;
+}
+
+.topo h1 { margin: 0 0 0.25rem; }
+.topo p { margin: 0; opacity: 0.9; }
+
+.conteudo {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+.cartao {
+  background: #fff;
+  border: 1px solid var(--borda);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+}
+
+button {
+  background: var(--cor-principal);
+  color: #fff;
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.6rem 1.1rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover { background: var(--cor-principal-escura); }
+button:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
+
+.ok { color: var(--ok); font-weight: 600; }
+.erro { color: var(--erro); font-weight: 600; }
+.discreto { color: #52606d; font-size: 0.9rem; }
+.aviso { text-align: center; color: #52606d; font-size: 0.9rem; }
