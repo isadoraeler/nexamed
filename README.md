@@ -22,7 +22,9 @@ por perfil, log de auditoria e boas práticas de LGPD.
 - [x] Cadastro de paciente com senha em hash (BCrypt), validação e aceite LGPD
 - [x] CPF mascarado nas respostas da API
 - [x] Login com JWT
-- [x] Controle de acesso por perfil
+- [x] Controle de acesso por perfil (paciente, médico e admin)
+- [x] Cadastro de especialidades e médicos pelo admin
+- [x] Horários de atendimento e horários disponíveis
 - [x] Agendamento sem conflito de horários
 - [x] Cancelamento com regra de antecedência
 - [x] Log de auditoria
@@ -39,6 +41,12 @@ cd backend
 ```
 No Windows, use `.\mvnw.cmd spring-boot:run`. A API sobe em `http://localhost:8080`
 com banco H2 em memória (os dados somem ao reiniciar).
+
+Para testar a API localmente com dados fictícios, em outro terminal e com `ADMIN_EMAIL` e `ADMIN_SENHA` iguais aos da API:
+
+    . .\scripts\preparar-teste.ps1
+
+O script cria pacientes, médicos, horários e faz os logins. A documentação completa das rotas está em [`docs/api.md`](docs/api.md).
 
 ### Variáveis de ambiente
 
