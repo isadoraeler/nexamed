@@ -1,25 +1,26 @@
-# Desenho da API
+# Documentação da API
+
+Base local: `http://localhost:8080`. Todas as rotas, exceto as marcadas como públicas, exigem o cabeçalho `Authorization: Bearer <token>`.
 
 | Método | Rota | Quem acessa | Sucesso | Erros |
 |---|---|---|---|---|
 | POST | /pacientes | público | 201 | 400, 409 |
 | POST | /login | público | 200 | 400, 401 |
+| GET | /termo-lgpd | público | 200 | |
+| GET | /me | logado | 200 | 401 |
 | GET | /especialidades | logado | 200 | 401 |
+| POST | /especialidades | ADMIN | 201 | 400, 401, 403, 409 |
+| PUT | /especialidades/{id} | ADMIN | 200 | 400, 401, 403, 404, 409 |
 | POST | /medicos | ADMIN | 201 | 400, 401, 403, 404, 409 |
 | GET | /medicos?especialidadeId= | logado | 200 | 401, 404 |
 | POST | /medicos/{id}/horarios | ADMIN | 201 | 400, 401, 403, 404, 409 |
 | GET | /medicos/{id}/horarios | logado | 200 | 401, 404 |
 | GET | /medicos/{id}/horarios-disponiveis?data= | logado | 200 | 400, 401, 404 |
 | POST | /consultas | PACIENTE | 201 | 400, 401, 403, 404, 409 |
-| GET | /consultas | PACIENTE, MEDICO | 200 | 400, 401, 403 |
+| GET | /consultas?status= | PACIENTE, MEDICO | 200 | 400, 401, 403 |
 | PATCH | /consultas/{id}/cancelar | PACIENTE | 200 | 401, 403, 404, 409 |
 | PATCH | /consultas/{id}/concluir | MEDICO | 200 | 401, 403, 404, 409 |
-| GET | /me | logado | 200 | 401 |
-| GET | /admin/ping | ADMIN | 200 | 401, 403 |
-| POST | /especialidades | ADMIN | 201 | 400, 401, 403, 409 |
-| PUT | /especialidades/{id} | ADMIN | 200 | 400, 401, 403, 404, 409 |
 | GET | /auditoria?acao= | ADMIN | 200 | 400, 401, 403 |
-
 
 ## Legenda dos status
 
@@ -467,7 +468,6 @@ Somente MEDICO, e apenas para as consultas dele. Muda o status para `CONCLUIDA`.
 | 404 | Consulta inexistente ou de outra pessoa |
 | 409 | Consulta que não está agendada, cancelamento com menos de 24h ou conclusão antes do início |
 
-
 ## Auditoria
 
 ### GET /auditoria?acao=
@@ -506,3 +506,44 @@ Ações que falham (por exemplo, um conflito de horário) não são registradas,
 | 400 | Valor inválido em `acao` |
 | 401 | Token ausente, inválido ou expirado |
 | 403 | Usuário sem perfil ADMIN |
+
+
+## Formato dos erros
+
+Erros devolvem um JSON com a chave `mensagem`:
+
+```json
+{ "mensagem": "Já existe um cadastro com este e-mail" }
+```
+
+Erros de validação de campos (400) trazem também a lista por campo:
+
+```json
+{
+  "mensagem": "Dados inválidos",
+  "erros": { "senha": "A senha deve ter entre 8 e 72 caracteres" }
+}
+```
+
+| Status | Significado |
+|---|---|
+| 400 | Dados inválidos: campos, formato de data, corpo da requisição, parâmetro ausente ou valor fora do esperado |
+| 401 | Não autenticado: token ausente, inválido, adulterado ou expirado, ou credenciais inválidas no login |
+| 403 | Autenticado, mas sem permissão para a rota |
+| 404 | Recurso inexistente (ou de outra pessoa, quando revelar a existência seria um vazamento) |
+| 409 | Conflito: dado já cadastrado, horário ocupado ou estado que não permite a ação |
+
+## Termo LGPD
+
+### GET /termo-lgpd
+Rota pública. Devolve o termo de consentimento que o paciente deve aceitar no cadastro (`consentimentoLgpd: true`).
+
+```json
+{
+  "versao": "1.0",
+  "titulo": "Termo de consentimento para tratamento de dados pessoais",
+  "texto": "...",
+  "atualizadoEm": "2026-12-10"
+}
+```
+O sistema registra se o consentimento foi dado e quando. O texto do termo é de portfólio e deve ser revisado por um profissional de direito antes de qualquer uso real.
