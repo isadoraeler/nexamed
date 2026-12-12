@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar | NexaMed</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1><a href="index.html">NexaMed 🏥</a></h1>
+  </header>
+
+  <main class="conteudo">
+    <section class="cartao">
+      <h2>Entrar</h2>
+      <p id="mensagem" class="mensagem" role="alert"></p>
+
+      <form id="form-login" novalidate>
+        <div class="campo">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" autocomplete="username" required
+                 aria-describedby="erro-email">
+          <p class="erro-campo" id="erro-email" data-erro-de="email"></p>
+        </div>
+
+        <div class="campo">
+          <label for="senha">Senha</label>
+          <input id="senha" name="senha" type="password" autocomplete="current-password" required
+                 aria-describedby="erro-senha">
+          <p class="erro-campo" id="erro-senha" data-erro-de="senha"></p>
+        </div>
+
+        <button id="entrar" type="submit">Entrar</button>
+      </form>
+
+      <p class="rodape-form">Ainda não tem conta? <a href="cadastro.html">Criar conta</a></p>
+    </section>
+
+    <p class="aviso">Projeto acadêmico e de portfólio. Todos os dados são fictícios.</p>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/sessao.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/formulario.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>

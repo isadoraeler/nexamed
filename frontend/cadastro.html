@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Criar conta | NexaMed</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1><a href="index.html">NexaMed 🏥</a></h1>
+  </header>
+
+  <main class="conteudo">
+    <section class="cartao">
+      <h2>Criar conta de paciente</h2>
+      <p class="dica">Use apenas dados fictícios: este é um projeto acadêmico.</p>
+      <p id="mensagem" class="mensagem" role="alert"></p>
+
+      <form id="form-cadastro" novalidate>
+        <div class="campo">
+          <label for="nome">Nome completo</label>
+          <input id="nome" name="nome" type="text" autocomplete="name" required
+                 aria-describedby="erro-nome">
+          <p class="erro-campo" id="erro-nome" data-erro-de="nome"></p>
+        </div>
+
+        <div class="campo">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" autocomplete="email" required
+                 aria-describedby="erro-email">
+          <p class="erro-campo" id="erro-email" data-erro-de="email"></p>
+        </div>
+
+        <div class="campo">
+          <label for="senha">Senha</label>
+          <input id="senha" name="senha" type="password" autocomplete="new-password" required
+                 aria-describedby="dica-senha erro-senha">
+          <p class="dica" id="dica-senha">Entre 8 e 72 caracteres.</p>
+          <p class="erro-campo" id="erro-senha" data-erro-de="senha"></p>
+        </div>
+
+        <div class="campo">
+          <label for="cpf">CPF</label>
+          <input id="cpf" name="cpf" type="text" inputmode="numeric" autocomplete="off" required
+                 aria-describedby="dica-cpf erro-cpf">
+          <p class="dica" id="dica-cpf">11 dígitos (pontos e traço são aceitos).</p>
+          <p class="erro-campo" id="erro-cpf" data-erro-de="cpf"></p>
+        </div>
+
+        <div class="campo">
+          <label for="telefone">Telefone</label>
+          <input id="telefone" name="telefone" type="tel" autocomplete="tel" required
+                 aria-describedby="erro-telefone">
+          <p class="erro-campo" id="erro-telefone" data-erro-de="telefone"></p>
+        </div>
+
+        <div class="campo">
+          <label for="dataNascimento">Data de nascimento</label>
+          <input id="dataNascimento" name="dataNascimento" type="date" autocomplete="bday" required
+                 aria-describedby="erro-dataNascimento">
+          <p class="erro-campo" id="erro-dataNascimento" data-erro-de="dataNascimento"></p>
+        </div>
+
+        <h3 id="titulo-termo">Termo de consentimento</h3>
+        <div class="termo" id="texto-termo" tabindex="0" role="region" aria-labelledby="titulo-termo">
+          Carregando o termo...
+        </div>
+        <div class="campo-aceite">
+          <input id="consentimentoLgpd" name="consentimentoLgpd" type="checkbox"
+                 aria-describedby="erro-consentimentoLgpd">
+          <label for="consentimentoLgpd">Li e aceito o termo de consentimento.</label>
+        </div>
+        <p class="erro-campo" id="erro-consentimentoLgpd" data-erro-de="consentimentoLgpd"></p>
+
+        <div class="acoes">
+          <button id="cadastrar" type="submit">Criar conta</button>
+        </div>
+      </form>
+
+      <p class="rodape-form">Já tem conta? <a href="login.html">Entrar</a></p>
+    </section>
+
+    <p class="aviso">Projeto acadêmico e de portfólio. Todos os dados são fictícios.</p>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/sessao.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/formulario.js"></script>
+  <script src="js/cadastro.js"></script>
+</body>
+</html>
