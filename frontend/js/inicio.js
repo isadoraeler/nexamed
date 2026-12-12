@@ -1,12 +1,32 @@
 const botaoTeste = document.getElementById("testar-conexao");
 const resultado = document.getElementById("resultado");
 const estadoSessao = document.getElementById("estado-sessao");
+const acoesVisitante = document.getElementById("acoes-visitante");
+const acoesLogado = document.getElementById("acoes-logado");
+const botaoSair = document.getElementById("sair");
 
-function mostrarEstadoDaSessao() {
-  estadoSessao.textContent = Sessao.estaLogado()
-    ? "Sessão ativa neste navegador."
-    : "Nenhuma sessão ativa.";
+async function mostrarEstadoDaSessao() {
+  const logado = Sessao.estaLogado();
+  acoesVisitante.hidden = logado;
+  acoesLogado.hidden = !logado;
+
+  if (!logado) {
+    estadoSessao.textContent = "Nenhuma sessão ativa.";
+    return;
+  }
+
+  estadoSessao.textContent = "Sessão ativa neste navegador.";
+  const resposta = await chamarApi("/me");
+  if (resposta.ok) {
+    estadoSessao.textContent =
+      "Olá, " + resposta.dados.nome + "! Perfil: " + resposta.dados.perfil + ".";
+  }
 }
+
+botaoSair.addEventListener("click", () => {
+  Sessao.limpar();
+  mostrarEstadoDaSessao();
+});
 
 botaoTeste.addEventListener("click", async () => {
   resultado.className = "";

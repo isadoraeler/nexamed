@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -16,9 +17,20 @@
     <section class="cartao">
       <h2>Conexão com a API</h2>
       <p>Verifique se o front-end consegue conversar com o backend.</p>
+
       <button id="testar-conexao" type="button">Testar conexão</button>
+
       <p id="resultado" role="status" aria-live="polite"></p>
       <p id="estado-sessao" class="discreto"></p>
+
+      <div class="acoes" id="acoes-visitante">
+        <a class="botao" href="login.html">Entrar</a>
+        <a class="botao secundario" href="cadastro.html">Criar conta</a>
+      </div>
+
+      <div class="acoes" id="acoes-logado" hidden>
+        <button id="sair" type="button" class="secundario">Sair</button>
+      </div>
     </section>
 
     <p class="aviso">Projeto acadêmico e de portfólio. Todos os dados são fictícios.</p>
