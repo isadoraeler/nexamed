@@ -10,7 +10,9 @@ const Formulario = {
   },
 
   // Mostra cada mensagem de erro da API ao lado do campo correspondente.
-  mostrarErrosDosCampos(form, erros) {
+  // focar: por padrão leva o foco ao primeiro campo com erro; passe false para
+  // validar sem mover o foco (por exemplo, ao sair de um campo).
+  mostrarErrosDosCampos(form, erros, focar = true) {
     if (!erros) return;
     let primeiro = null;
     form.querySelectorAll("[data-erro-de]").forEach((aviso) => {
@@ -24,7 +26,7 @@ const Formulario = {
         }
       }
     });
-    if (primeiro) primeiro.focus();
+    if (primeiro && focar) primeiro.focus();
   },
 
   // tipo: "ok", "erro" ou "" (para limpar)

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agendar consulta | NexaMed</title>
-  <link rel="stylesheet" href="css/estilo.css">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="topo">
@@ -36,8 +36,9 @@
 
         <div class="campo">
           <label for="data">Data da consulta</label>
-          <input id="data" name="data" type="date" aria-describedby="erro-data">
-          <p class="erro-campo" id="erro-data" data-erro-de="data"></p>
+          <input id="data" name="data" type="date" aria-describedby="dica-data erro-data">
+          <p class="dica" id="dica-data">Preencha na ordem exibida no campo ou use o calendário.</p>
+          <p class="erro-campo" id="erro-data" data-erro-de="data" aria-live="polite"></p>
         </div>
       </form>
 
