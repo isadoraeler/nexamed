@@ -59,7 +59,7 @@ Instale a extensão **Live Server** no VS Code.
 
 O backend precisa estar em execução em `http://localhost:8080` para que o front-end consiga se comunicar com a API.
 
-Páginas disponíveis: `index.html` (início, com saudação e logout), `login.html` (entrar) e `cadastro.html` (criar conta de paciente, com o termo LGPD carregado da API).
+Páginas disponíveis: `index.html` (início, com saudação e logout), `login.html` (entrar), `cadastro.html` (criar conta de paciente, com o termo LGPD carregado da API) e `agendar.html` (escolha de especialidade, médico e data, somente para pacientes).
 
 ### Variáveis de ambiente
 
