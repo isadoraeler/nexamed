@@ -5,13 +5,11 @@
 > ⚠️ Projeto acadêmico e de portfólio. Todos os dados são fictícios.
 
 ## Sobre
-O NexaMed é um sistema web de agendamento de consultas médicas com três perfis
-de acesso: paciente, médico e administrador. O projeto aplica regras de negócio
-reais, como horários sem conflito e cancelamento com antecedência mínima, e
-prioriza segurança: autenticação com JWT, senhas com hash, controle de acesso
-por perfil, log de auditoria e boas práticas de LGPD.
+
+O NexaMed é um sistema web de agendamento de consultas médicas com três perfis de acesso: paciente, médico e administrador. O projeto aplica regras de negócio reais, como horários sem conflito e cancelamento com antecedência mínima, e prioriza segurança: autenticação com JWT, senhas com hash, controle de acesso por perfil, log de auditoria e boas práticas de LGPD.
 
 ## Tecnologias
+
 - Java 21 + Spring Boot, Spring Security, JWT
 - PostgreSQL (H2 em desenvolvimento)
 - HTML, CSS e JavaScript
@@ -19,6 +17,7 @@ por perfil, log de auditoria e boas práticas de LGPD.
 - Docker + GitHub Actions
 
 ## Funcionalidades (MVP)
+
 - [x] Cadastro de paciente com senha em hash (BCrypt), validação e aceite LGPD
 - [x] CPF mascarado nas respostas da API
 - [x] Login com JWT
@@ -33,18 +32,21 @@ por perfil, log de auditoria e boas práticas de LGPD.
 ## Como rodar
 
 ### Backend
+
 Requisitos: Java 21 ou superior.
 
 ```bash
 cd backend
 ./mvnw spring-boot:run
 ```
-No Windows, use `.\mvnw.cmd spring-boot:run`. A API sobe em `http://localhost:8080`
-com banco H2 em memória (os dados somem ao reiniciar).
+
+No Windows, use `.\mvnw.cmd spring-boot:run`. A API sobe em `http://localhost:8080` com banco H2 em memória (os dados somem ao reiniciar).
 
 Para testar a API localmente com dados fictícios, em outro terminal e com `ADMIN_EMAIL` e `ADMIN_SENHA` iguais aos da API:
 
-    . .\scripts\preparar-teste.ps1
+```powershell
+. .\scripts\preparar-teste.ps1
+```
 
 O script cria pacientes, médicos, horários e faz os logins. A documentação completa das rotas está em [`docs/api.md`](docs/api.md).
 
@@ -59,7 +61,12 @@ Instale a extensão **Live Server** no VS Code.
 
 O backend precisa estar em execução em `http://localhost:8080` para que o front-end consiga se comunicar com a API.
 
-Páginas disponíveis: `index.html` (início, com saudação e logout), `login.html` (entrar), `cadastro.html` (criar conta de paciente, com o termo LGPD carregado da API) e `agendar.html` (escolha de especialidade, médico e data, somente para pacientes).
+**Páginas disponíveis:**
+
+- `index.html` (início, com saudação e logout)
+- `login.html` (entrar)
+- `cadastro.html` (criar conta de paciente, com o termo LGPD carregado da API)
+- `agendar.html` (escolha de especialidade, médico e data, somente para pacientes).
 
 ### Variáveis de ambiente
 
@@ -71,15 +78,19 @@ Páginas disponíveis: `index.html` (início, com saudação e logout), `login.h
 | `APP_CORS_ORIGENS` | Não | Origens do front-end permitidas pelo CORS, separadas por vírgula (padrão: `http://localhost:5500` e `http://127.0.0.1:5500`) |
 
 No PowerShell, defina-as na mesma janela em que vai rodar a API:
+
 ```powershell
 $env:JWT_SECRET = "<um valor aleatório com 32 caracteres ou mais>"
 $env:ADMIN_EMAIL = "<e-mail do admin>"
 $env:ADMIN_SENHA = "<senha do admin>"
 ```
+
 Nunca coloque esses valores no código nem no Git.
 
 ### Exemplo: cadastro de paciente
+
 `POST /pacientes`
+
 ```json
 {
   "nome": "Ana Teste",
@@ -91,11 +102,14 @@ Nunca coloque esses valores no código nem no Git.
   "consentimentoLgpd": true
 }
 ```
+
 Respostas: `201` (criado), `400` (dados inválidos) e `409` (e-mail ou CPF já cadastrado).
 
 ## Documentação
+
 - Desenho da API: [`docs/api.md`](docs/api.md)
 - Segurança: em construção (`docs/seguranca.md`)
 
 ## Status
+
 🚧 Em desenvolvimento até 31/12/2026
