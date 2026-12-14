@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agendar consulta | NexaMed</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1><a href="index.html">NexaMed 🏥</a></h1>
+  </header>
+
+  <main class="conteudo">
+    <section class="cartao">
+      <h2>Agendar consulta</h2>
+      <p id="mensagem" class="mensagem" role="alert"></p>
+
+      <form id="form-agendamento" novalidate>
+        <div class="campo">
+          <label for="especialidade">Especialidade</label>
+          <select id="especialidade" name="especialidade" disabled
+                  aria-describedby="erro-especialidade">
+            <option value="">Carregando...</option>
+          </select>
+          <p class="erro-campo" id="erro-especialidade" data-erro-de="especialidade"></p>
+        </div>
+
+        <div class="campo">
+          <label for="medico">Médico</label>
+          <select id="medico" name="medico" disabled aria-describedby="erro-medico">
+            <option value="">Escolha a especialidade primeiro</option>
+          </select>
+          <p class="erro-campo" id="erro-medico" data-erro-de="medico"></p>
+        </div>
+
+        <div class="campo">
+          <label for="data">Data da consulta</label>
+          <input id="data" name="data" type="date" aria-describedby="erro-data">
+          <p class="erro-campo" id="erro-data" data-erro-de="data"></p>
+        </div>
+      </form>
+
+      <p id="resumo" class="resumo" role="status" hidden></p>
+    </section>
+
+    <p class="rodape-form"><a href="index.html">Voltar ao início</a></p>
+    <p class="aviso">Projeto acadêmico e de portfólio. Todos os dados são fictícios.</p>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/sessao.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/formulario.js"></script>
+  <script src="js/agendar.js"></script>
+</body>
+</html>
