@@ -127,3 +127,27 @@ a.botao:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
 .campo-aceite input { margin-top: 0.3rem; }
 
 .rodape-form { margin-top: 1rem; text-align: center; }
+
+.campo select {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--borda);
+  border-radius: 0.5rem;
+  font: inherit;
+  background: #fff;
+}
+.campo select:focus-visible {
+  outline: 3px solid #5eead4;
+  outline-offset: 1px;
+  border-color: var(--cor-principal);
+}
+.campo select:disabled { background: #eef2f2; color: #7b8794; cursor: not-allowed; }
+.campo select[aria-invalid="true"] { border-color: var(--erro); }
+
+.resumo {
+  background: #e6f4f2;
+  border: 1px solid var(--cor-principal);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  margin-top: 1rem;
+}
