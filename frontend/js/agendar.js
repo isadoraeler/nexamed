@@ -1,40 +1,26 @@
 const form = document.getElementById("form-agendamento");
 const mensagem = document.getElementById("mensagem");
 const resumo = document.getElementById("resumo");
+const confirmacao = document.getElementById("confirmacao");
+const grupoHorarios = document.getElementById("grupo-horarios");
+const statusHorarios = document.getElementById("status-horarios");
+const listaHorarios = document.getElementById("lista-horarios");
+const botaoConfirmar = document.getElementById("confirmar");
 const selEspecialidade = form.elements.especialidade;
 const selMedico = form.elements.medico;
 const campoData = form.elements.data;
 
-// Cada escolha de especialidade ganha um número. Se uma resposta antiga chegar
-// depois de a pessoa já ter escolhido outra especialidade, ela é ignorada.
+// Cada escolha ganha um número. Se uma resposta antiga chegar depois de a pessoa
+// já ter escolhido outra coisa, ela é ignorada.
 let pedidoMedicos = 0;
-
-function paraISO(data) {
-  const mes = String(data.getMonth() + 1).padStart(2, "0");
-  const dia = String(data.getDate()).padStart(2, "0");
-  return data.getFullYear() + "-" + mes + "-" + dia;
-}
+let pedidoHorarios = 0;
+let horarioEscolhido = null; // { inicio: "09:30", fim: "10:15" }
 
 function dataDeHoje() {
-  return paraISO(new Date());
-}
-
-// Limite para agendar: 1 ano a partir de hoje (inclusive).
-function dataMaxima() {
-  const limite = new Date();
-  limite.setFullYear(limite.getFullYear() + 1);
-  return paraISO(limite);
-}
-
-// Usa a validade nativa do campo (min/max), que compara datas de verdade
-// e não texto. Assim anos com 5 ou 6 dígitos também são classificados certo.
-// Retorna: "vazia", "incompleta", "passada", "alem" ou "ok".
-function estadoData() {
-  if (campoData.validity.badInput) return "incompleta";
-  if (!campoData.value) return "vazia";
-  if (campoData.validity.rangeUnderflow) return "passada";
-  if (campoData.validity.rangeOverflow) return "alem";
-  return "ok";
+  const hoje = new Date();
+  const mes = String(hoje.getMonth() + 1).padStart(2, "0");
+  const dia = String(hoje.getDate()).padStart(2, "0");
+  return hoje.getFullYear() + "-" + mes + "-" + dia;
 }
 
 // Monta a data pelas partes: new Date("2026-12-14") seria lida como UTC e
@@ -49,6 +35,11 @@ function formatarData(texto) {
   });
 }
 
+// A API pode devolver "09:30" ou "09:30:00": usamos só HH:mm
+function hhmm(hora) {
+  return String(hora).slice(0, 5);
+}
+
 function preencherSelect(select, textoInicial, itens, criarOpcao) {
   select.replaceChildren(new Option(textoInicial, ""));
   itens.forEach((item) => select.add(criarOpcao(item)));
@@ -60,23 +51,94 @@ function reiniciarMedicos(texto) {
 }
 
 function atualizarResumo() {
-  const especialidade = selEspecialidade.selectedOptions[0];
-  const medico = selMedico.selectedOptions[0];
-  const completo =
-    selEspecialidade.value && selMedico.value && estadoData() === "ok";
-
-  if (!completo) {
+  if (!horarioEscolhido || !selEspecialidade.value || !selMedico.value || !campoData.value) {
     resumo.hidden = true;
     resumo.textContent = "";
     return;
   }
 
+  const especialidade = selEspecialidade.selectedOptions[0];
+  const medico = selMedico.selectedOptions[0];
+
   resumo.textContent =
-    "Você escolheu: " + especialidade.dataset.nome +
+    "Você vai agendar: " + especialidade.dataset.nome +
     " com " + medico.dataset.nome +
     ", " + formatarData(campoData.value) +
+    ", das " + horarioEscolhido.inicio + " às " + horarioEscolhido.fim +
     " (consulta de " + especialidade.dataset.duracao + " minutos).";
   resumo.hidden = false;
+}
+
+function limparHorarios() {
+  pedidoHorarios++; // invalida qualquer resposta que ainda esteja a caminho
+  horarioEscolhido = null;
+  listaHorarios.replaceChildren();
+  statusHorarios.textContent = "";
+  grupoHorarios.hidden = true;
+  botaoConfirmar.disabled = true;
+  confirmacao.hidden = true;
+  confirmacao.textContent = "";
+  atualizarResumo();
+}
+
+async function carregarHorarios() {
+  limparHorarios();
+
+  const medicoId = selMedico.value;
+  const data = campoData.value;
+  if (!medicoId || !data || data < dataDeHoje()) return;
+
+  const meuPedido = ++pedidoHorarios;
+  grupoHorarios.hidden = false;
+  statusHorarios.textContent = "Carregando horários...";
+
+  const resposta = await chamarApi(
+    "/medicos/" + encodeURIComponent(medicoId) +
+    "/horarios-disponiveis?data=" + encodeURIComponent(data)
+  );
+  if (meuPedido !== pedidoHorarios) return; // a escolha mudou enquanto esperava
+
+  if (!resposta.ok || !resposta.dados || !Array.isArray(resposta.dados.horarios)) {
+    statusHorarios.textContent = "Não foi possível carregar os horários.";
+    const texto = (resposta.dados && resposta.dados.mensagem) ||
+      "Não foi possível carregar os horários.";
+    Formulario.mostrarMensagem(mensagem, texto, "erro");
+    return;
+  }
+
+  const horarios = resposta.dados.horarios;
+  if (horarios.length === 0) {
+    statusHorarios.textContent = "Não há horários livres nesta data. Tente outro dia.";
+    return;
+  }
+
+  horarios.forEach((faixa) => {
+    const inicio = hhmm(faixa.inicio);
+    const fim = hhmm(faixa.fim);
+
+    const rotulo = document.createElement("label");
+    rotulo.className = "horario";
+
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "horario";
+    radio.value = inicio;
+    radio.addEventListener("change", () => {
+      horarioEscolhido = { inicio, fim };
+      botaoConfirmar.disabled = false;
+      atualizarResumo();
+    });
+
+    const texto = document.createElement("span");
+    texto.textContent = inicio;
+
+    rotulo.append(radio, texto);
+    listaHorarios.append(rotulo);
+  });
+
+  statusHorarios.textContent =
+    horarios.length + (horarios.length === 1 ? " horário livre" : " horários livres") +
+    ". Consultas de " + resposta.dados.duracaoMinutos + " minutos.";
 }
 
 async function carregarEspecialidades() {
@@ -108,8 +170,8 @@ async function carregarEspecialidades() {
 selEspecialidade.addEventListener("change", async () => {
   Formulario.limparErros(form);
   Formulario.mostrarMensagem(mensagem, "", "");
+  limparHorarios();
   reiniciarMedicos("Escolha a especialidade primeiro");
-  atualizarResumo();
 
   const id = selEspecialidade.value;
   if (!id) return;
@@ -141,49 +203,60 @@ selEspecialidade.addEventListener("change", async () => {
   selMedico.disabled = false;
 });
 
-selMedico.addEventListener("change", atualizarResumo);
-
-// Monta a mensagem de erro a partir do estado atual do campo. Como depende só
-// do estado, o resultado é o mesmo qualquer que seja a ordem de "change" e "blur".
-function textoErroData() {
-  const estado = estadoData();
-  if (estado === "incompleta") return "Preencha dia, mês e ano.";
-  if (estado === "passada") return "Escolha uma data a partir de hoje.";
-  if (estado === "alem") {
-    return "Escolha uma data até " + dataMaxima().split("-").reverse().join("/") + ".";
-  }
-  return "";
-}
-
-// Idempotente: só mexe no elemento quando a mensagem muda, para não reescrever
-// o aria-live (o que poderia repetir ou perder o anúncio no leitor de tela).
-function atualizarErroData() {
-  const aviso = document.getElementById("erro-data");
-  const texto = textoErroData();
-  if (aviso.textContent === texto) return;
-
-  if (texto) {
-    // false = não devolver o foco ao campo, para a pessoa conseguir sair dele
-    Formulario.mostrarErrosDosCampos(form, { data: texto }, false);
-  } else {
-    aviso.textContent = "";
-    campoData.removeAttribute("aria-invalid");
-  }
-}
-
-// Durante a digitação o Chrome dispara "change" a cada data parcial válida
-// (ano 0002, 0020, 0202...). Por isso o "change" não cria erros novos: só
-// reavalia um erro que já está na tela e atualiza o resumo.
-campoData.addEventListener("change", () => {
-  if (document.getElementById("erro-data").textContent) atualizarErroData();
-  atualizarResumo();
+selMedico.addEventListener("change", () => {
+  Formulario.mostrarMensagem(mensagem, "", "");
+  carregarHorarios();
 });
 
-// A mensagem de erro aparece quando a pessoa sai do campo.
-campoData.addEventListener("blur", atualizarErroData);
+campoData.addEventListener("change", () => {
+  Formulario.limparErros(form);
+  Formulario.mostrarMensagem(mensagem, "", "");
+  if (campoData.value && campoData.value < dataDeHoje()) {
+    Formulario.mostrarErrosDosCampos(form, { data: "Escolha uma data a partir de hoje." });
+  }
+  carregarHorarios();
+});
 
-// Enter dentro do formulário não deve recarregar a página
-form.addEventListener("submit", (evento) => evento.preventDefault());
+form.addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  if (!horarioEscolhido || !selMedico.value || !campoData.value) return;
+
+  Formulario.limparErros(form);
+  Formulario.mostrarMensagem(mensagem, "", "");
+  botaoConfirmar.disabled = true; // evita clique duplo
+  botaoConfirmar.textContent = "Agendando...";
+
+  const medicoId = Number(selMedico.value);
+  const nomeMedico = selMedico.selectedOptions[0].dataset.nome;
+  const nomeEspecialidade = selEspecialidade.selectedOptions[0].dataset.nome;
+  const data = campoData.value;
+  const inicio = horarioEscolhido.inicio;
+
+  // O paciente NÃO vai no corpo: a API descobre quem é pelo token
+  const resposta = await chamarApi("/consultas", {
+    metodo: "POST",
+    corpo: { medicoId, dataHoraInicio: data + "T" + inicio + ":00" },
+  });
+
+  botaoConfirmar.textContent = "Confirmar agendamento";
+
+  if (resposta.ok) {
+    await carregarHorarios(); // o horário agendado deixa de aparecer na lista
+    const dados = resposta.dados || {};
+    Formulario.mostrarMensagem(mensagem, "Consulta agendada com sucesso!", "ok");
+    confirmacao.textContent =
+      (dados.especialidade || nomeEspecialidade) + " com " + (dados.medico || nomeMedico) +
+      ", " + formatarData(data) + ", às " + inicio + ".";
+    confirmacao.hidden = false;
+    return;
+  }
+
+  const texto = resposta.status === 403
+    ? "Somente pacientes podem agendar consultas."
+    : (resposta.dados && resposta.dados.mensagem) || "Não foi possível agendar. Tente novamente.";
+  Formulario.mostrarMensagem(mensagem, texto, "erro");
+  await carregarHorarios(); // a lista pode estar desatualizada (ex.: alguém pegou o horário)
+});
 
 async function iniciar() {
   if (!Sessao.estaLogado()) {
@@ -192,7 +265,6 @@ async function iniciar() {
   }
 
   campoData.min = dataDeHoje();
-  campoData.max = dataMaxima();
 
   const eu = await chamarApi("/me");
   if (!eu.ok) {
