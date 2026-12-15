@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -40,9 +41,20 @@
           <p class="dica" id="dica-data">Preencha na ordem exibida no campo ou use o calendário.</p>
           <p class="erro-campo" id="erro-data" data-erro-de="data" aria-live="polite"></p>
         </div>
+
+        <fieldset class="horarios" id="grupo-horarios" hidden>
+          <legend>Horários disponíveis</legend>
+          <p id="status-horarios" class="dica" role="status"></p>
+          <div id="lista-horarios" class="lista-horarios"></div>
+        </fieldset>
+
+        <div class="acoes">
+          <button id="confirmar" type="submit" disabled>Confirmar agendamento</button>
+        </div>
       </form>
 
       <p id="resumo" class="resumo" role="status" hidden></p>
+      <p id="confirmacao" class="resumo" role="status" hidden></p>
     </section>
 
     <p class="rodape-form"><a href="index.html">Voltar ao início</a></p>
