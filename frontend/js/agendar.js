@@ -208,13 +208,38 @@ selMedico.addEventListener("change", () => {
   carregarHorarios();
 });
 
-campoData.addEventListener("change", () => {
-  Formulario.limparErros(form);
-  Formulario.mostrarMensagem(mensagem, "", "");
-  if (campoData.value && campoData.value < dataDeHoje()) {
-    Formulario.mostrarErrosDosCampos(form, { data: "Escolha uma data a partir de hoje." });
+const erroData = document.getElementById("erro-data");
+
+// Devolve a mensagem de erro da data (ou "" se estiver tudo certo)
+function validarData(texto) {
+  if (!texto) return "";
+  if (Number(texto.slice(0, 4)) < 1000) {
+    return "Digite o ano com 4 dígitos, por exemplo 2026.";
   }
+  if (texto < dataDeHoje()) {
+    return "Escolha uma data a partir de hoje.";
+  }
+  return "";
+}
+
+function mostrarErroDaData(texto) {
+  erroData.textContent = texto;
+  if (texto) campoData.setAttribute("aria-invalid", "true");
+  else campoData.removeAttribute("aria-invalid");
+}
+
+campoData.addEventListener("change", () => {
+  // Não interfere enquanto o ano está incompleto.
+  if (campoData.value && Number(campoData.value.slice(0, 4)) < 1000) return;
+
+  Formulario.mostrarMensagem(mensagem, "", "");
+  mostrarErroDaData(validarData(campoData.value));
   carregarHorarios();
+});
+
+// Avisa sobre o ano incompleto ao sair do campo.
+campoData.addEventListener("blur", () => {
+  if (campoData.value) mostrarErroDaData(validarData(campoData.value));
 });
 
 form.addEventListener("submit", async (evento) => {
