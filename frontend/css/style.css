@@ -198,6 +198,7 @@ button:disabled:hover { background: var(--cor-principal); }
   background: #fff;
 }
 .cartao-consulta h4 { margin: 0 0 0.25rem; }
+.cartao-consulta h4.titulo-normal { font-weight: 400; }
 .cartao-consulta p { margin: 0.15rem 0; }
 .cartao-consulta button { margin-top: 0.5rem; }
 
