@@ -186,3 +186,30 @@ a.botao:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
 
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 button:disabled:hover { background: var(--cor-principal); }
+
+.secao-titulo { margin: 1rem 0 0.5rem; }
+
+.lista-consultas { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
+
+.cartao-consulta {
+  border: 1px solid var(--borda);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  background: #fff;
+}
+.cartao-consulta h4 { margin: 0 0 0.25rem; }
+.cartao-consulta p { margin: 0.15rem 0; }
+.cartao-consulta button { margin-top: 0.5rem; }
+
+.status {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+}
+.status-agendada { background: #e6f4f2; color: var(--cor-principal-escura); }
+.status-cancelada { background: #fde8e6; color: var(--erro); }
+.status-concluida { background: #e3f1ea; color: var(--ok); }
+
+.secundario:disabled:hover { background: #fff; }
