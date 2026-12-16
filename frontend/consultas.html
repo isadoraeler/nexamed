@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minhas consultas | NexaMed</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topo">
+    <h1><a href="index.html">NexaMed 🏥</a></h1>
+  </header>
+
+  <main class="conteudo">
+    <section class="cartao">
+      <h2>Minhas consultas</h2>
+      <p id="mensagem" class="mensagem" role="alert"></p>
+      <p id="carregando" class="dica">Carregando suas consultas...</p>
+
+      <div id="conteudo" hidden>
+        <h3 class="secao-titulo">Próximas consultas</h3>
+        <div id="proximas" class="lista-consultas"></div>
+
+        <h3 class="secao-titulo">Histórico</h3>
+        <div id="historico" class="lista-consultas"></div>
+      </div>
+
+      <p id="vazio" hidden>
+        Você ainda não tem consultas. <a href="agendar.html">Agendar uma consulta</a>
+      </p>
+    </section>
+
+    <p class="rodape-form"><a href="agendar.html">Agendar consulta</a> · <a href="index.html">Voltar ao início</a></p>
+    <p class="aviso">Projeto acadêmico e de portfólio. Todos os dados são fictícios.</p>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/sessao.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/formulario.js"></script>
+  <script src="js/consultas.js"></script>
+</body>
+</html>
