@@ -68,7 +68,8 @@ O backend precisa estar em execução em `http://localhost:8080` para que o fron
 - `login.html` (entrar)
 - `cadastro.html` (criar conta de paciente, com o termo LGPD carregado da API)
 - `agendar.html` (escolha de especialidade, médico, data e horário livre, com confirmação do agendamento; somente para pacientes)
-- `consultas.html` (consultas do paciente, separadas em próximas e histórico, com cancelamento).
+- `consultas.html` (consultas do paciente, separadas em próximas e histórico, com cancelamento)
+- `admin.html` (painel do administrador: cadastro de especialidades, médicos e horários de atendimento)
 
 ### Variáveis de ambiente
 

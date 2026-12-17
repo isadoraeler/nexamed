@@ -214,3 +214,31 @@ button:disabled:hover { background: var(--cor-principal); }
 .status-concluida { background: #e3f1ea; color: var(--ok); }
 
 .secundario:disabled:hover { background: #fff; }
+
+.cartao + .cartao { margin-top: 1rem; }
+
+.campo input[type="number"],
+.campo input[type="time"] {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--borda);
+  border-radius: 0.5rem;
+  font: inherit;
+  background: #fff;
+}
+
+.campo input[type="number"]:focus-visible,
+.campo input[type="time"]:focus-visible {
+  outline: 3px solid #5eead4;
+  outline-offset: 1px;
+  border-color: var(--cor-principal);
+}
+
+.campo input[type="number"][aria-invalid="true"],
+.campo input[type="time"][aria-invalid="true"] {
+  border-color: var(--erro);
+}
+
+.lista-simples { padding-left: 1.2rem; margin: 0.5rem 0 0; }
+.lista-simples li { margin: 0.2rem 0; }
+

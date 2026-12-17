@@ -4,11 +4,17 @@ const estadoSessao = document.getElementById("estado-sessao");
 const acoesVisitante = document.getElementById("acoes-visitante");
 const acoesLogado = document.getElementById("acoes-logado");
 const botaoSair = document.getElementById("sair");
+const linkAgendar = document.getElementById("link-agendar");
+const linkConsultas = document.getElementById("link-consultas");
+const linkAdmin = document.getElementById("link-admin");
 
 async function mostrarEstadoDaSessao() {
   const logado = Sessao.estaLogado();
   acoesVisitante.hidden = logado;
   acoesLogado.hidden = !logado;
+  linkAgendar.hidden = true;
+  linkConsultas.hidden = true;
+  linkAdmin.hidden = true;
 
   if (!logado) {
     estadoSessao.textContent = "Nenhuma sessão ativa.";
@@ -20,6 +26,12 @@ async function mostrarEstadoDaSessao() {
   if (resposta.ok) {
     estadoSessao.textContent =
       "Olá, " + resposta.dados.nome + "! Perfil: " + resposta.dados.perfil + ".";
+
+    // Os links são só uma ajuda de navegação: quem protege as rotas é a API
+    const perfil = resposta.dados.perfil;
+    linkAgendar.hidden = perfil !== "PACIENTE";
+    linkConsultas.hidden = perfil !== "PACIENTE";
+    linkAdmin.hidden = perfil !== "ADMIN";
   }
 }
 

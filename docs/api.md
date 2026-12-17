@@ -558,3 +558,10 @@ A API aceita chamadas de navegador apenas das origens configuradas em `app.cors.
 - Não há uso de cookies: a autenticação é feita pelo cabeçalho `Authorization`
 - Origens não listadas recebem 403 na verificação prévia (*preflight*)
 - Nunca é usado o coringa `*`
+
+
+## Painel do administrador (front-end)
+
+A página `admin.html` usa as rotas já documentadas, apenas para o perfil ADMIN: `POST /especialidades`, `POST /medicos` e `POST /medicos/{id}/horarios`, além de `GET /especialidades`, `GET /medicos` e `GET /medicos/{id}/horarios` para preencher as listas.
+
+A restrição de acesso é garantida pela API (403 para quem não é ADMIN); a página apenas esconde os formulários de quem não tem o perfil.
