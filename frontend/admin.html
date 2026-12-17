@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel do administrador | NexaMed</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1><a href="index.html">NexaMed 🏥</a></h1>
+    <p>Painel do administrador</p>
+  </header>
+
+  <main class="conteudo">
+    <p id="mensagem-geral" class="mensagem" role="alert"></p>
+    <p id="carregando" class="dica">Verificando permissões...</p>
+
+    <div id="painel" hidden>
+
+      <section class="cartao">
+        <h2>Nova especialidade</h2>
+        <p id="msg-especialidade" class="mensagem" role="alert"></p>
+        <form id="form-especialidade" novalidate>
+          <div class="campo">
+            <label for="esp-nome">Nome</label>
+            <input id="esp-nome" name="nome" type="text" autocomplete="off" maxlength="100"
+                   aria-describedby="erro-esp-nome">
+            <p class="erro-campo" id="erro-esp-nome" data-erro-de="nome"></p>
+          </div>
+          <div class="campo">
+            <label for="esp-duracao">Duração da consulta (minutos)</label>
+            <input id="esp-duracao" name="duracaoMinutos" type="number" min="5" max="480" step="5"
+                   inputmode="numeric" aria-describedby="dica-esp-duracao erro-esp-duracao">
+            <p class="dica" id="dica-esp-duracao">Entre 5 e 480 minutos.</p>
+            <p class="erro-campo" id="erro-esp-duracao" data-erro-de="duracaoMinutos"></p>
+          </div>
+          <button id="btn-especialidade" type="submit">Cadastrar especialidade</button>
+        </form>
+      </section>
+
+      <section class="cartao">
+        <h2>Novo médico</h2>
+        <p id="msg-medico" class="mensagem" role="alert"></p>
+        <form id="form-medico" novalidate>
+          <div class="campo">
+            <label for="med-nome">Nome</label>
+            <input id="med-nome" name="nome" type="text" autocomplete="off"
+                   aria-describedby="erro-med-nome">
+            <p class="erro-campo" id="erro-med-nome" data-erro-de="nome"></p>
+          </div>
+          <div class="campo">
+            <label for="med-email">E-mail</label>
+            <input id="med-email" name="email" type="email" autocomplete="off"
+                   aria-describedby="erro-med-email">
+            <p class="erro-campo" id="erro-med-email" data-erro-de="email"></p>
+          </div>
+          <div class="campo">
+            <label for="med-senha">Senha inicial</label>
+            <input id="med-senha" name="senha" type="password" autocomplete="new-password"
+                   aria-describedby="dica-med-senha erro-med-senha">
+            <p class="dica" id="dica-med-senha">Entre 8 e 72 caracteres. Use apenas senhas fictícias.</p>
+            <p class="erro-campo" id="erro-med-senha" data-erro-de="senha"></p>
+          </div>
+          <div class="campo">
+            <label for="med-crm">CRM</label>
+            <input id="med-crm" name="crm" type="text" autocomplete="off" placeholder="123456/ES"
+                   aria-describedby="erro-med-crm">
+            <p class="erro-campo" id="erro-med-crm" data-erro-de="crm"></p>
+          </div>
+          <div class="campo">
+            <label for="med-especialidade">Especialidade</label>
+            <select id="med-especialidade" name="especialidadeId"
+                    aria-describedby="erro-med-especialidade">
+              <option value="">Carregando...</option>
+            </select>
+            <p class="erro-campo" id="erro-med-especialidade" data-erro-de="especialidadeId"></p>
+          </div>
+          <button id="btn-medico" type="submit">Cadastrar médico</button>
+        </form>
+      </section>
+
+      <section class="cartao">
+        <h2>Novo horário de atendimento</h2>
+        <p id="msg-horario" class="mensagem" role="alert"></p>
+        <form id="form-horario" novalidate>
+          <div class="campo">
+            <label for="hor-medico">Médico</label>
+            <select id="hor-medico" name="medicoId">
+              <option value="">Carregando...</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="hor-dia">Dia da semana</label>
+            <select id="hor-dia" name="diaSemana" aria-describedby="erro-hor-dia">
+              <option value="MONDAY">Segunda-feira</option>
+              <option value="TUESDAY">Terça-feira</option>
+              <option value="WEDNESDAY">Quarta-feira</option>
+              <option value="THURSDAY">Quinta-feira</option>
+              <option value="FRIDAY">Sexta-feira</option>
+              <option value="SATURDAY">Sábado</option>
+              <option value="SUNDAY">Domingo</option>
+            </select>
+            <p class="erro-campo" id="erro-hor-dia" data-erro-de="diaSemana"></p>
+          </div>
+          <div class="campo">
+            <label for="hor-inicio">Hora de início</label>
+            <input id="hor-inicio" name="horaInicio" type="time" aria-describedby="erro-hor-inicio">
+            <p class="erro-campo" id="erro-hor-inicio" data-erro-de="horaInicio"></p>
+          </div>
+          <div class="campo">
+            <label for="hor-fim">Hora de fim</label>
+            <input id="hor-fim" name="horaFim" type="time" aria-describedby="erro-hor-fim">
+            <p class="erro-campo" id="erro-hor-fim" data-erro-de="horaFim"></p>
+          </div>
+          <button id="btn-horario" type="submit">Cadastrar horário</button>
+        </form>
+
+        <h3 class="secao-titulo">Horários do médico selecionado</h3>
+        <p id="status-horarios" class="dica" role="status"></p>
+        <ul id="lista-horarios" class="lista-simples"></ul>
+      </section>
+
+    </div>
+
+    <p class="rodape-form"><a href="index.html">Voltar ao início</a></p>
+    <p class="aviso">Projeto acadêmico e de portfólio. Todos os dados são fictícios.</p>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/sessao.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/formulario.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
