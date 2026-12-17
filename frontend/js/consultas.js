@@ -38,9 +38,6 @@ function criarCartao(consulta, aberta) {
 
   const titulo = document.createElement("h4");
   titulo.textContent = consulta.especialidade + " com " + consulta.medico;
-  if (/<\/?[a-z][^>]*>/i.test(consulta.medico)) {
-    titulo.classList.add("titulo-normal");
-  }
 
   const quando = document.createElement("p");
   quando.textContent =
