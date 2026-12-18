@@ -57,7 +57,7 @@ Rota pública. Autentica o usuário com e-mail e senha e devolve um token JWT.
 
 | Status | Quando | Mensagem |
 |---|---|---|
-| 400 | E-mail inválido ou campo em branco | Lista de erros por campo |
+| 400 | E-mail inválido, campo em branco ou senha acima de 72 bytes (UTF-8) | Lista de erros por campo |
 | 401 | E-mail inexistente ou senha errada | `Credenciais inválidas` (a mesma nos dois casos) |
 
 ### Como usar o token
@@ -108,7 +108,7 @@ Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha
 **Regras de validação**
 
 - `nome`, `email`, `telefone` e `dataNascimento` são obrigatórios; o e-mail deve ser válido
-- `senha`: entre 8 e 72 caracteres
+- `senha`: mínimo de 8 caracteres e no máximo 72 bytes em UTF-8 (limite do BCrypt)
 - `cpf`: 11 dígitos, somente números
 - `dataNascimento`: data no passado
 - `consentimentoLgpd`: precisa ser `true`
@@ -172,7 +172,7 @@ Authorization: Bearer <token>
 - `PACIENTE`, `MEDICO` e `ADMIN`: o perfil vem do banco a cada requisição
 - **401**: token ausente, inválido ou expirado (a API não sabe quem é)
 - **403**: usuário autenticado, mas sem permissão para a rota
-- O primeiro ADMIN é criado na inicialização, só se `ADMIN_EMAIL` e `ADMIN_SENHA` estiverem definidas
+- O primeiro ADMIN é criado na inicialização, só se `ADMIN_EMAIL` e `ADMIN_SENHA` estiverem definidas (senha com pelo menos 8 caracteres e no máximo 72 bytes em UTF-8)
 
 ## Especialidades
 
@@ -242,7 +242,7 @@ Somente ADMIN. Cadastra um médico: cria o usuário (perfil MEDICO, senha em has
 **Regras**
 
 - `crm` no formato `123456/ES` (de 4 a 7 dígitos, barra e a sigla do estado)
-- `senha`: entre 8 e 72 caracteres
+- `senha`: mínimo de 8 caracteres e no máximo 72 bytes em UTF-8 (limite do BCrypt)
 - E-mail e CRM únicos
 
 **Resposta 201**
@@ -521,7 +521,7 @@ Erros de validação de campos (400) trazem também a lista por campo:
 ```json
 {
   "mensagem": "Dados inválidos",
-  "erros": { "senha": "A senha deve ter entre 8 e 72 caracteres" }
+  "erros": { "senha": "A senha deve ter no máximo 72 bytes (UTF-8)" }
 }
 ```
 
