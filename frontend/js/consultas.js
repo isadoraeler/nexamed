@@ -180,10 +180,14 @@ async function iniciar() {
     return;
   }
 
+  if (eu.dados.perfil === "MEDICO") {
+    window.location.replace("agenda.html");
+    return;
+  }
+
   if (eu.dados.perfil !== "PACIENTE") {
     carregando.hidden = true;
-    Formulario.mostrarMensagem(
-      mensagem, "Esta página é para pacientes. A agenda do médico terá uma tela própria.", "erro");
+    Formulario.mostrarMensagem(mensagem, "Esta página é para pacientes.", "erro");
     return;
   }
 
