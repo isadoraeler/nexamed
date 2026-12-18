@@ -27,7 +27,7 @@ O NexaMed é um sistema web de agendamento de consultas médicas com três perfi
 - [x] Agendamento sem conflito de horários
 - [x] Cancelamento com regra de antecedência
 - [x] Log de auditoria
-- [x] Front-end com páginas de login, cadastro, agendamento e consultas do paciente
+- [x] Front-end: cadastro, login, agendamento, minhas consultas, agenda do médico e painel do admin
 - [ ] Deploy
 
 ## Como rodar
@@ -69,6 +69,7 @@ O backend precisa estar em execução em `http://localhost:8080` para que o fron
 - `cadastro.html` (criar conta de paciente, com o termo LGPD carregado da API)
 - `agendar.html` (escolha de especialidade, médico, data e horário livre, com confirmação do agendamento; somente para pacientes)
 - `consultas.html` (consultas do paciente, separadas em próximas e histórico, com cancelamento)
+- `agenda.html` (agenda do médico: consultas aguardando conclusão, próximas e histórico, com o botão para concluir)
 - `admin.html` (painel do administrador: cadastro de especialidades, médicos e horários de atendimento)
 
 ### Variáveis de ambiente

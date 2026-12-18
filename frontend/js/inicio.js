@@ -6,6 +6,7 @@ const acoesLogado = document.getElementById("acoes-logado");
 const botaoSair = document.getElementById("sair");
 const linkAgendar = document.getElementById("link-agendar");
 const linkConsultas = document.getElementById("link-consultas");
+const linkAgenda = document.getElementById("link-agenda");
 const linkAdmin = document.getElementById("link-admin");
 
 async function mostrarEstadoDaSessao() {
@@ -14,6 +15,7 @@ async function mostrarEstadoDaSessao() {
   acoesLogado.hidden = !logado;
   linkAgendar.hidden = true;
   linkConsultas.hidden = true;
+  linkAgenda.hidden = true;
   linkAdmin.hidden = true;
 
   if (!logado) {
@@ -31,6 +33,7 @@ async function mostrarEstadoDaSessao() {
     const perfil = resposta.dados.perfil;
     linkAgendar.hidden = perfil !== "PACIENTE";
     linkConsultas.hidden = perfil !== "PACIENTE";
+    linkAgenda.hidden = perfil !== "MEDICO";
     linkAdmin.hidden = perfil !== "ADMIN";
   }
 }
