@@ -3,6 +3,7 @@ package com.nexamed.api.config;
 import com.nexamed.api.usuario.Perfil;
 import com.nexamed.api.usuario.Usuario;
 import com.nexamed.api.usuario.UsuarioRepository;
+import com.nexamed.api.validacao.SenhaBcryptValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,6 +40,10 @@ public class AdminInicialInitializer implements ApplicationRunner {
         }
         if (senha.length() < 8) {
             log.warn("Admin inicial não criado: a senha deve ter pelo menos 8 caracteres");
+            return;
+        }
+        if (!SenhaBcryptValidator.dentroDoLimite(senha)) {
+            log.warn("Admin inicial não criado: a senha deve ter no máximo 72 bytes (UTF-8)");
             return;
         }
         if (usuarioRepository.existsByEmail(email)) {

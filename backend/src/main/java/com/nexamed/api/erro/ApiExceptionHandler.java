@@ -1,6 +1,7 @@
 
 package com.nexamed.api.erro;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.http.HttpStatus;
@@ -62,6 +63,19 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String, String>> tratarAutenticacao(AuthenticationException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(Map.of("mensagem", "Credenciais inválidas"));
+    }
+
+    @ExceptionHandler(MuitasTentativasLoginException.class)
+    public ResponseEntity<Map<String, String>> tratarMuitasTentativasLogin(
+            MuitasTentativasLoginException ex) {
+        if (!ex.temRetryAfter()) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("mensagem", ex.getMessage()));
+        }
+
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.getRetryAfterSegundos()))
+                .body(Map.of("mensagem", ex.getMessage()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

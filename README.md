@@ -78,7 +78,7 @@ O backend precisa estar em execução em `http://localhost:8080` para que o fron
 |---|---|---|
 | `JWT_SECRET` | Sim | Chave de assinatura dos tokens (mínimo de 32 caracteres) |
 | `ADMIN_EMAIL` | Não | E-mail do administrador inicial |
-| `ADMIN_SENHA` | Não | Senha do administrador inicial (mínimo de 8 caracteres) |
+| `ADMIN_SENHA` | Não | Senha do administrador inicial (mínimo de 8 caracteres e no máximo 72 bytes em UTF-8) |
 | `APP_CORS_ORIGENS` | Não | Origens do front-end permitidas pelo CORS, separadas por vírgula (padrão: `http://localhost:5500` e `http://127.0.0.1:5500`) |
 
 No PowerShell, defina-as na mesma janela em que vai rodar a API:
