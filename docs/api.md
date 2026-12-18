@@ -5,7 +5,7 @@ Base local: `http://localhost:8080`. Todas as rotas, exceto as marcadas como pú
 | Método | Rota | Quem acessa | Sucesso | Erros |
 |---|---|---|---|---|
 | POST | /pacientes | público | 201 | 400, 409 |
-| POST | /login | público | 200 | 400, 401 |
+| POST | /login | público | 200 | 400, 401, 429 |
 | GET | /termo-lgpd | público | 200 | |
 | GET | /me | logado | 200 | 401 |
 | GET | /especialidades | logado | 200 | 401 |
@@ -26,7 +26,7 @@ Base local: `http://localhost:8080`. Todas as rotas, exceto as marcadas como pú
 
 - 200 OK, 201 criado
 - 400 dados inválidos, 401 sem login, 403 sem permissão
-- 404 não encontrado, 409 conflito (ex.: horário já ocupado)
+- 404 não encontrado, 409 conflito (ex.: horário já ocupado), 429 tentativas de login em excesso
 
 ## Autenticação
 
@@ -59,6 +59,10 @@ Rota pública. Autentica o usuário com e-mail e senha e devolve um token JWT.
 |---|---|---|
 | 400 | E-mail inválido, campo em branco ou senha acima de 72 bytes (UTF-8) | Lista de erros por campo |
 | 401 | E-mail inexistente ou senha errada | `Credenciais inválidas` (a mesma nos dois casos) |
+| 429 | Bloqueio definitivo por falhas confirmadas | `Muitas tentativas de login. Tente novamente em X segundos.` (ou `1 segundo`) e cabeçalho `Retry-After` com os segundos inteiros de espera, arredondados para cima |
+| 429 | Capacidade temporariamente ocupada por logins em andamento | `Muitas tentativas de login em andamento. Tente novamente em instantes.`, sem cabeçalho `Retry-After` |
+
+O limite de tentativas é aplicado por combinação de IP e e-mail normalizado (5 falhas em 15 minutos) e também por IP (20 falhas em 15 minutos). Ao atingir o limite, a combinação ou o IP fica bloqueado por 15 minutos. Se houver bloqueio definitivo em qualquer uma das duas dimensões (IP ou IP + e-mail), a resposta é a de bloqueio definitivo com `Retry-After`, mesmo que a outra dimensão esteja temporariamente ocupada. Enquanto as vagas de um limite estiverem apenas ocupadas por reservas de login em andamento, sem falhas confirmadas suficientes para o bloqueio e sem bloqueio definitivo na outra dimensão, a resposta é 429 sem `Retry-After`, pois ainda não existe um tempo de espera definido; quando uma reserva é liberada, a próxima tentativa pode prosseguir. Um login bem-sucedido limpa as falhas da combinação de IP e e-mail, mas não zera o contador agregado do IP. Requisições bloqueadas com 429 não chegam à autenticação nem geram novos registros de auditoria.
 
 ### Como usar o token
 
