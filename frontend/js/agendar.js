@@ -16,11 +16,137 @@ let pedidoMedicos = 0;
 let pedidoHorarios = 0;
 let horarioEscolhido = null; // { inicio: "09:30", fim: "10:15" }
 
+// Extrai um offset no formato ±HH:MM a partir de uma string como "GMT-3" ou "GMT-03:00".
+function extrairOffset(str) {
+  const match = str.match(/GMT([+-])(\d+)(?::(\d+))?/);
+  if (!match) return null;
+  const sinal = match[1];
+  const horas = parseInt(match[2], 10);
+  const minutos = match[3] ? parseInt(match[3], 10) : 0;
+  const totalMinutos = horas * 60 + minutos;
+  const sinalNum = sinal === "+" ? 1 : -1;
+  const totalComSinal = sinalNum * totalMinutos;
+  const absTotal = Math.abs(totalComSinal);
+  const outSinal = totalComSinal >= 0 ? "+" : "-";
+  const outHoras = String(Math.floor(absTotal / 60)).padStart(2, "0");
+  const outMinutos = String(absTotal % 60).padStart(2, "0");
+  return `${outSinal}${outHoras}:${outMinutos}`;
+}
+
+// Coleta os offsets distintos de America/Sao_Paulo observados em instantes
+// próximos da data selecionada. Não assume nenhum offset fixo nem variação
+// de uma hora: amostra instantes UTC ao redor da data e consulta o fuso
+// real observado em cada um.
+function coletarOffsetsDistintosProximos(data) {
+  const [ano, mes, dia] = data.split("-").map(Number);
+
+  // Ponto de partida: meia-noite UTC da data selecionada.
+  // Não assumimos o offset de São Paulo; usamos o calendário UTC apenas
+  // como referência neutra para amostrar instantes ao redor.
+  const pontoPartida = Date.UTC(ano, mes - 1, dia, 0, 0, 0);
+
+  const offsetsDistintos = new Set();
+  const umDia = 24 * 60 * 60 * 1000;
+  const umaHora = 60 * 60 * 1000;
+
+  // Amostra de 7 dias antes a 7 dias depois, a cada hora.
+  for (let i = -7; i <= 7; i++) {
+    const diaInstante = pontoPartida + i * umDia;
+    for (let h = 0; h < 24; h++) {
+      const instante = diaInstante + h * umaHora;
+      const partes = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Sao_Paulo",
+        timeZoneName: "shortOffset",
+      }).formatToParts(new Date(instante));
+      const offsetPart = partes.find((p) => p.type === "timeZoneName");
+      if (offsetPart) {
+        const offset = extrairOffset(offsetPart.value);
+        if (offset) offsetsDistintos.add(offset);
+      }
+    }
+  }
+
+  return Array.from(offsetsDistintos);
+}
+
+// Valida se um candidato de offset reproduz exatamente a data/hora
+// selecionada quando interpretado como horário de America/Sao_Paulo.
+function offsetEhValidoPara(data, hora, offset) {
+  const instante = new Date(`${data}T${hora}:00${offset}`);
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(instante);
+
+  const anoI = partes.find((p) => p.type === "year").value;
+  const mesI = partes.find((p) => p.type === "month").value;
+  const diaI = partes.find((p) => p.type === "day").value;
+  const horaI = partes.find((p) => p.type === "hour").value;
+  const minI = partes.find((p) => p.type === "minute").value;
+
+  return (
+    anoI === data.slice(0, 4) &&
+    mesI === data.slice(5, 7) &&
+    diaI === data.slice(8, 10) &&
+    horaI === hora.slice(0, 2) &&
+    minI === hora.slice(3, 5)
+  );
+}
+
+// Computa o offset de America/Sao_Paulo para a data e hora selecionadas,
+// usando amostragem de instantes próximos e validação de ida e volta.
+// Não assume nenhum offset fixo nem variação de uma hora.
+function obterOffsetSaoPaulo(data, hora) {
+  const candidatos = coletarOffsetsDistintosProximos(data);
+
+  if (candidatos.length === 0) {
+    throw new Error(
+      "Não foi possível determinar os fusos horários de America/Sao_Paulo próximos à data selecionada."
+    );
+  }
+
+  // Para cada candidato, verifica se a conversão de ida e volta reproduz
+  // exatamente a data e hora selecionadas pelo usuário.
+  const validos = [];
+
+  for (const cand of candidatos) {
+    if (offsetEhValidoPara(data, hora, cand)) {
+      validos.push(cand);
+    }
+  }
+
+  if (validos.length === 0) {
+    throw new Error(
+      "O horário selecionado não existe em America/Sao_Paulo devido a uma transição de fuso horário. Escolha outro horário."
+    );
+  }
+
+  if (validos.length > 1) {
+    throw new Error(
+      "O horário selecionado é ambíguo em America/Sao_Paulo (transição de fuso horário). Escolha outro horário."
+    );
+  }
+
+  return validos[0];
+}
+
 function dataDeHoje() {
-  const hoje = new Date();
-  const mes = String(hoje.getMonth() + 1).padStart(2, "0");
-  const dia = String(hoje.getDate()).padStart(2, "0");
-  return hoje.getFullYear() + "-" + mes + "-" + dia;
+  // Retorna a data atual no fuso da clínica (America/Sao_Paulo), independente do fuso do navegador.
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const ano = partes.find((p) => p.type === "year").value;
+  const mes = partes.find((p) => p.type === "month").value;
+  const dia = partes.find((p) => p.type === "day").value;
+  return `${ano}-${mes}-${dia}`;
 }
 
 // Monta a data pelas partes: new Date("2026-12-14") seria lida como UTC e
@@ -256,11 +382,13 @@ form.addEventListener("submit", async (evento) => {
   const nomeEspecialidade = selEspecialidade.selectedOptions[0].dataset.nome;
   const data = campoData.value;
   const inicio = horarioEscolhido.inicio;
+  const offset = obterOffsetSaoPaulo(data, inicio);
 
   // O paciente NÃO vai no corpo: a API descobre quem é pelo token
+  // Envia com offset explícito de São Paulo para evitar ambiguidade de fuso.
   const resposta = await chamarApi("/consultas", {
     metodo: "POST",
-    corpo: { medicoId, dataHoraInicio: data + "T" + inicio + ":00" },
+    corpo: { medicoId, dataHoraInicio: data + "T" + inicio + ":00" + offset },
   });
 
   botaoConfirmar.textContent = "Confirmar agendamento";

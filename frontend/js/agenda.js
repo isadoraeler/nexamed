@@ -11,22 +11,23 @@ const NOMES_STATUS = { AGENDADA: "Agendada", CANCELADA: "Cancelada", CONCLUIDA: 
 // Cada carregamento da lista ganha um número: respostas antigas são ignoradas
 let pedidoLista = 0;
 
-// "2026-12-21T09:30:00" -> data local, montada pelas partes
+// "2026-12-21T09:30:00-03:00" -> instante absoluto (respeita o offset da clínica)
 function dataDaConsulta(texto) {
-  const [data, hora] = texto.split("T");
-  const [ano, mes, dia] = data.split("-").map(Number);
-  const [h, m] = hora.split(":").map(Number);
-  return new Date(ano, mes - 1, dia, h, m);
+  return new Date(texto);
 }
 
 function formatarDia(data) {
   return data.toLocaleDateString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
     weekday: "long", day: "2-digit", month: "2-digit", year: "numeric",
   });
 }
 
 function formatarHora(data) {
-  return data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return data.toLocaleTimeString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit", minute: "2-digit",
+  });
 }
 
 // tipo: "pendente" (já começou, pode concluir), "proxima" (ainda não começou) ou "historico"

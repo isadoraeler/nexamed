@@ -8,9 +8,14 @@ import com.nexamed.api.usuario.Usuario;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -33,7 +38,8 @@ class ConsultaServiceTest {
                 new Especialidade("Cardiologia", 45));
         paciente = new Paciente(
                 new Usuario("Ana Teste", "ana@teste.com", "hash", Perfil.PACIENTE),
-                "98765432100", "27999990000", LocalDate.of(1998, 3, 10), true);
+                "98765432100", "27999990000", LocalDate.of(1998, 3, 10), true,
+                "1.0", calcularHash("teste"), Instant.parse("2026-12-05T13:00:00Z"));
     }
 
     private Consulta consulta(String inicio) {
@@ -73,5 +79,35 @@ class ConsultaServiceTest {
 
         assertEquals(1, service.listarDoPaciente("ana@teste.com", StatusConsulta.AGENDADA).size());
         assertTrue(service.listarDoPaciente("ana@teste.com", StatusConsulta.CANCELADA).isEmpty());
+    }
+
+    @Test
+    void respostaContemOffsetDeSaoPaulo() {
+        when(repositorio.findByPacienteUsuarioEmailOrderByDataHoraInicioAsc("ana@teste.com"))
+                .thenReturn(List.of(consulta("2026-12-14T09:30:00")));
+
+        List<ConsultaResponse> lista = service.listarDoPaciente("ana@teste.com", null);
+
+        assertEquals(1, lista.size());
+        assertEquals(ZoneOffset.of("-03:00"), lista.get(0).dataHoraInicio().getOffset());
+        assertEquals(ZoneOffset.of("-03:00"), lista.get(0).dataHoraFim().getOffset());
+    }
+
+    private String calcularHash(String texto) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(texto.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) {
+                    hexString.append('0');
+                }
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
+        }
     }
 }

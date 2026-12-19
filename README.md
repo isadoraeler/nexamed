@@ -103,11 +103,15 @@ Nunca coloque esses valores no código nem no Git.
   "cpf": "98765432100",
   "telefone": "27999990000",
   "dataNascimento": "1998-03-10",
-  "consentimentoLgpd": true
+  "consentimentoLgpd": true,
+  "termoVersao": "1.0",
+  "termoHash": "c9e04ffe4c615e6ae40827792aa69ec9b647a0040dddd4912608ab70e93b6dea"
 }
 ```
 
-Respostas: `201` (criado), `400` (dados inválidos) e `409` (e-mail ou CPF já cadastrado).
+`consentimentoLgpd`, `termoVersao` e `termoHash` são obrigatórios. A versão e o hash oficiais devem ser obtidos em `GET /termo-lgpd` e enviados exatamente como retornados (o exemplo usa a versão vigente `1.0`).
+
+Respostas: `201` (criado), `400` (dados inválidos, consentimento não aceito ou versão/hash do termo inválidos) e `409` (e-mail ou CPF já cadastrado).
 
 ## Documentação
 

@@ -1,6 +1,7 @@
 package com.nexamed.api.consulta;
 
 import com.nexamed.api.erro.ConflitoException;
+import com.nexamed.api.erro.FusoHorarioInvalidoException;
 import com.nexamed.api.erro.NaoEncontradoException;
 import com.nexamed.api.erro.RegraDeNegocioException;
 import com.nexamed.api.medico.Medico;
@@ -12,9 +13,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.zone.ZoneRules;
+import java.time.format.DateTimeParseException;
 
 @Service
 public class AgendamentoService {
+
+    private static final ZoneId ZONA_CLINICA = ZoneId.of("America/Sao_Paulo");
 
     private final PacienteRepository pacienteRepository;
     private final MedicoRepository medicoRepository;
@@ -46,7 +54,20 @@ public class AgendamentoService {
         Medico medico = medicoRepository.buscarParaAgendar(dados.medicoId())
                 .orElseThrow(() -> new NaoEncontradoException("Médico não encontrado"));
 
-        LocalDateTime inicio = dados.dataHoraInicio();
+        OffsetDateTime inicioComOffset;
+        try {
+            inicioComOffset = OffsetDateTime.parse(dados.dataHoraInicio());
+        } catch (DateTimeParseException e) {
+            throw new FusoHorarioInvalidoException(
+                    "Data e hora inválidas. Informe a data e hora no formato ISO 8601 com offset de fuso horário, "
+                            + "por exemplo: 2026-12-07T09:30:00-03:00.");
+        }
+        validarOffsetSaoPaulo(inicioComOffset);
+
+        LocalDateTime inicio = inicioComOffset.toInstant()
+                .atZone(ZONA_CLINICA)
+                .toLocalDateTime();
+
         if (!inicio.isAfter(LocalDateTime.now(clock))) {
             throw new RegraDeNegocioException("A consulta deve ser marcada para um horário futuro");
         }
@@ -74,5 +95,21 @@ public class AgendamentoService {
         }
 
         return consultaRepository.save(new Consulta(paciente, medico, inicio, fim));
+    }
+
+    private void validarOffsetSaoPaulo(OffsetDateTime dataHora) {
+        ZoneRules regras = ZONA_CLINICA.getRules();
+        OffsetDateTime esperado = dataHora.atZoneSameInstant(ZONA_CLINICA).toOffsetDateTime();
+        if (!regras.isValidOffset(dataHora.toLocalDateTime(), dataHora.getOffset())) {
+            throw new FusoHorarioInvalidoException(
+                    "O offset do fuso horário informado não corresponde à zona America/Sao_Paulo. " +
+                            "Informe o horário com o offset da clínica (exemplo: -03:00).");
+        }
+        if (!esperado.getOffset().equals(dataHora.getOffset())) {
+            throw new FusoHorarioInvalidoException(
+                    "O offset do fuso horário informado não corresponde ao offset da clínica America/Sao_Paulo " +
+                            "para este instante. Esperado: " + esperado.getOffset() + ", informado: " +
+                            dataHora.getOffset() + ".");
+        }
     }
 }

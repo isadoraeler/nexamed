@@ -1,10 +1,15 @@
 package com.nexamed.api.consulta;
 
-import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonFormat;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 
 public record ConsultaResponse(Long id, Long medicoId, String medico, String especialidade,
-                               String paciente, LocalDateTime dataHoraInicio,
-                               LocalDateTime dataHoraFim, StatusConsulta status) {
+                               String paciente, OffsetDateTime dataHoraInicio,
+                               OffsetDateTime dataHoraFim, StatusConsulta status) {
+
+    private static final ZoneId ZONA_CLINICA = ZoneId.of("America/Sao_Paulo");
 
     public static ConsultaResponse de(Consulta consulta) {
         return new ConsultaResponse(
@@ -13,8 +18,8 @@ public record ConsultaResponse(Long id, Long medicoId, String medico, String esp
                 consulta.getMedico().getUsuario().getNome(),
                 consulta.getMedico().getEspecialidade().getNome(),
                 consulta.getPaciente().getUsuario().getNome(),
-                consulta.getDataHoraInicio(),
-                consulta.getDataHoraFim(),
+                consulta.getDataHoraInicio().atZone(ZONA_CLINICA).toOffsetDateTime(),
+                consulta.getDataHoraFim().atZone(ZONA_CLINICA).toOffsetDateTime(),
                 consulta.getStatus());
     }
 }
