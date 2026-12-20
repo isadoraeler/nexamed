@@ -18,5 +18,7 @@ public record CadastroPacienteRequest(
         @Size(max = 255, message = "O telefone deve ter no máximo 255 caracteres") String telefone,
         @NotNull(message = "Data de nascimento é obrigatória")
         @Past(message = "A data de nascimento deve estar no passado") LocalDate dataNascimento,
-        @AssertTrue(message = "É obrigatório aceitar o termo LGPD") boolean consentimentoLgpd
+        @AssertTrue(message = "É obrigatório aceitar o termo LGPD") boolean consentimentoLgpd,
+        @NotBlank(message = "Versão do termo é obrigatória") String termoVersao,
+        @NotBlank(message = "Hash do termo é obrigatório") String termoHash
 ) {}

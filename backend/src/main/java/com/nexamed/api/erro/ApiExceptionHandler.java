@@ -78,6 +78,20 @@ public class ApiExceptionHandler {
                 .body(Map.of("mensagem", ex.getMessage()));
     }
 
+    @ExceptionHandler(FusoHorarioInvalidoException.class)
+    public ResponseEntity<Map<String, String>> tratarFusoHorarioInvalido(
+            FusoHorarioInvalidoException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("mensagem", ex.getMessage()));
+    }
+
+    @ExceptionHandler(ConsentimentoLgpdInvalidoException.class)
+    public ResponseEntity<Map<String, String>> tratarConsentimentoLgpdInvalido(
+            ConsentimentoLgpdInvalidoException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("mensagem", ex.getMessage()));
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, String>> tratarAcessoNegado(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)

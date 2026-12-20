@@ -93,7 +93,7 @@ $cabecalho = @{ Authorization = "Bearer $($resposta.token)" }
 
 ### POST /pacientes
 
-Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha é salva apenas como hash BCrypt, e o aceite do termo LGPD é obrigatório.
+Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha é salva apenas como hash BCrypt. O aceite explícito do termo LGPD é obrigatório, junto com a versão e o hash oficiais obtidos em `GET /termo-lgpd`.
 
 **Requisição**
 
@@ -105,7 +105,9 @@ Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha
   "cpf": "98765432100",
   "telefone": "27999990000",
   "dataNascimento": "1998-03-10",
-  "consentimentoLgpd": true
+  "consentimentoLgpd": true,
+  "termoVersao": "1.0",
+  "termoHash": "c9e04ffe4c615e6ae40827792aa69ec9b647a0040dddd4912608ab70e93b6dea"
 }
 ```
 
@@ -116,6 +118,7 @@ Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha
 - `cpf`: 11 dígitos, somente números
 - `dataNascimento`: data no passado
 - `consentimentoLgpd`: precisa ser `true`
+- `termoVersao` e `termoHash`: obrigatórios e precisam corresponder ao termo vigente; devem ser copiados exatamente de `GET /termo-lgpd`
 
 **Resposta 201**
 
@@ -134,7 +137,8 @@ O CPF é devolvido mascarado, e a senha nunca é devolvida.
 
 | Status | Quando | Mensagem |
 |---|---|---|
-| 400 | Dados inválidos ou termo LGPD não aceito | `Dados inválidos`, com a lista de erros por campo |
+| 400 | Dados inválidos, incluindo `consentimentoLgpd` falso ou `termoVersao`/`termoHash` ausentes ou vazios | `Dados inválidos`, com a lista de erros por campo |
+| 400 | Versão ou hash informado não corresponde ao termo vigente | `Versão ou hash do termo não corresponde ao termo vigente. Informe o hash do termo vigente.` |
 | 409 | E-mail ou CPF já cadastrado | `Já existe um cadastro com este e-mail` ou `Já existe um cadastro com este CPF` |
 
 ### GET /me
@@ -540,17 +544,24 @@ Erros de validação de campos (400) trazem também a lista por campo:
 ## Termo LGPD
 
 ### GET /termo-lgpd
-Rota pública. Devolve o termo de consentimento que o paciente deve aceitar no cadastro (`consentimentoLgpd: true`).
+
+Rota pública. Devolve o termo de consentimento vigente que o paciente deve aceitar no cadastro, com a versão, o texto oficial e o hash SHA-256 usados para validar o aceite.
 
 ```json
 {
   "versao": "1.0",
   "titulo": "Termo de consentimento para tratamento de dados pessoais",
   "texto": "...",
-  "atualizadoEm": "2026-12-10"
+  "atualizadoEm": "2026-12-19",
+  "hash": "c9e04ffe4c615e6ae40827792aa69ec9b647a0040dddd4912608ab70e93b6dea"
 }
 ```
-O sistema registra se o consentimento foi dado e quando. O texto do termo é de portfólio e deve ser revisado por um profissional de direito antes de qualquer uso real.
+
+No `POST /pacientes`, envie `consentimentoLgpd: true`, `termoVersao` com o valor de `versao` e `termoHash` com o valor de `hash`, exatamente como retornados por esta rota.
+
+`atualizadoEm` é a data de publicação da versão do termo. Para a versão `1.0`, essa data é `2026-12-19`; ela não varia com a data atual do servidor nem entre chamadas e só muda quando uma nova versão do termo for publicada. `hash` é o SHA-256 do `texto` oficial.
+
+O sistema registra o aceite explícito, quando ele ocorreu e a versão/hash aceitos. O texto do termo é de portfólio e deve ser revisado por um profissional de direito antes de qualquer uso real.
 
 
 ## CORS

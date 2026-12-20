@@ -1,7 +1,7 @@
-
 package com.nexamed.api.consulta;
 
 import com.nexamed.api.erro.ConflitoException;
+import com.nexamed.api.erro.FusoHorarioInvalidoException;
 import com.nexamed.api.erro.NaoEncontradoException;
 import com.nexamed.api.erro.RegraDeNegocioException;
 import com.nexamed.api.especialidade.Especialidade;
@@ -20,6 +20,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,7 +35,6 @@ import static org.mockito.Mockito.*;
 class AgendamentoServiceTest {
 
     private static final ZoneId ZONA = ZoneId.of("America/Sao_Paulo");
-    // Sábado, 05/12/2026, às 10:00 em Brasília
     private static final Clock RELOGIO = Clock.fixed(Instant.parse("2026-12-05T13:00:00Z"), ZONA);
     private static final LocalDate SEGUNDA = LocalDate.of(2026, 12, 7);
 
@@ -58,7 +61,8 @@ class AgendamentoServiceTest {
                 new Especialidade("Cardiologia", 45));
         paciente = new Paciente(
                 new Usuario("Ana Teste", "ana@teste.com", "hash", Perfil.PACIENTE),
-                "98765432100", "27999990000", LocalDate.of(1998, 3, 10), true);
+                "98765432100", "27999990000", LocalDate.of(1998, 3, 10), true,
+                "1.0", calcularHash("teste"), RELOGIO.instant());
 
         when(pacienteRepository.findByUsuarioEmail("ana@teste.com")).thenReturn(Optional.of(paciente));
         when(pacienteRepository.buscarParaAgendar(any())).thenReturn(Optional.of(paciente));
@@ -76,14 +80,14 @@ class AgendamentoServiceTest {
     }
 
     private ConsultaRequest pedido(String dataHora) {
-        return new ConsultaRequest(1L, LocalDateTime.parse(dataHora));
+        return new ConsultaRequest(1L, dataHora);
     }
 
     @Test
     void agendaHorarioLivreComDuracaoDaEspecialidade() {
         horariosLivresNaSegunda("08:00", "09:30");
 
-        Consulta consulta = service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00"));
+        Consulta consulta = service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00-03:00"));
 
         assertEquals(StatusConsulta.AGENDADA, consulta.getStatus());
         assertEquals(LocalDateTime.parse("2026-12-07T09:30:00"), consulta.getDataHoraInicio());
@@ -93,13 +97,32 @@ class AgendamentoServiceTest {
     }
 
     @Test
+    void aceitaOffsetDeSaoPaulo() {
+        horariosLivresNaSegunda("09:30");
+
+        Consulta consulta = service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00-03:00"));
+
+        assertEquals(StatusConsulta.AGENDADA, consulta.getStatus());
+        assertEquals(LocalDateTime.parse("2026-12-07T09:30:00"), consulta.getDataHoraInicio());
+    }
+
+    @Test
+    void recusaOffsetDeNovaYork() {
+        horariosLivresNaSegunda("09:30");
+
+        assertThrows(FusoHorarioInvalidoException.class,
+                () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00-05:00")));
+        verify(consultaRepository, never()).save(any());
+    }
+
+    @Test
     void recusaHorarioJaOcupadoPorOutraConsulta() {
         horariosLivresNaSegunda("08:00");
         when(consultaRepository.existeConflitoDoMedico(eq(1L), eq(StatusConsulta.AGENDADA), any(), any()))
                 .thenReturn(true);
 
         assertThrows(ConflitoException.class,
-                () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00")));
+                () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00-03:00")));
         verify(consultaRepository, never()).save(any());
     }
 
@@ -108,7 +131,7 @@ class AgendamentoServiceTest {
         horariosLivresNaSegunda("08:00");
 
         assertThrows(RegraDeNegocioException.class,
-                () -> service.agendar("ana@teste.com", pedido("2026-12-07T07:00:00")));
+                () -> service.agendar("ana@teste.com", pedido("2026-12-07T07:00:00-03:00")));
         verify(consultaRepository, never()).save(any());
     }
 
@@ -117,13 +140,13 @@ class AgendamentoServiceTest {
         horariosLivresNaSegunda("08:00", "08:45", "09:30");
 
         assertThrows(RegraDeNegocioException.class,
-                () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:40:00")));
+                () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:40:00-03:00")));
     }
 
     @Test
     void recusaHorarioNoPassado() {
         assertThrows(RegraDeNegocioException.class,
-                () -> service.agendar("ana@teste.com", pedido("2026-12-05T09:00:00")));
+                () -> service.agendar("ana@teste.com", pedido("2026-12-05T09:00:00-03:00")));
         verifyNoInteractions(disponibilidadeService);
         verify(consultaRepository, never()).save(any());
     }
@@ -134,7 +157,7 @@ class AgendamentoServiceTest {
 
         assertThrows(NaoEncontradoException.class,
                 () -> service.agendar("ana@teste.com",
-                        new ConsultaRequest(99L, LocalDateTime.parse("2026-12-07T09:30:00"))));
+                        new ConsultaRequest(99L, "2026-12-07T09:30:00-03:00")));
     }
 
     @Test
@@ -142,7 +165,7 @@ class AgendamentoServiceTest {
         when(pacienteRepository.findByUsuarioEmail("fantasma@teste.com")).thenReturn(Optional.empty());
 
         assertThrows(NaoEncontradoException.class,
-                () -> service.agendar("fantasma@teste.com", pedido("2026-12-07T09:30:00")));
+                () -> service.agendar("fantasma@teste.com", pedido("2026-12-07T09:30:00-03:00")));
     }
 
     @Test
@@ -152,7 +175,7 @@ class AgendamentoServiceTest {
                 .thenReturn(true);
 
         assertThrows(ConflitoException.class,
-                () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00")));
+                () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00-03:00")));
         verify(consultaRepository, never()).save(any());
     }
 
@@ -162,6 +185,51 @@ class AgendamentoServiceTest {
         when(consultaRepository.existeConflitoDoPaciente(any(), eq(StatusConsulta.AGENDADA), any(), any()))
                 .thenReturn(false);
 
-        assertNotNull(service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00")));
+        assertNotNull(service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00-03:00")));
+    }
+
+    @Test
+    void recusaDataHoraSemOffset() {
+        horariosLivresNaSegunda("09:30");
+
+        assertThrows(FusoHorarioInvalidoException.class,
+                () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00")));
+        verify(consultaRepository, never()).save(any());
+    }
+
+    @Test
+    void recusaDataHoraFormatoInvalido() {
+        horariosLivresNaSegunda("09:30");
+
+        assertThrows(FusoHorarioInvalidoException.class,
+                () -> service.agendar("ana@teste.com", pedido("data-invalida")));
+        verify(consultaRepository, never()).save(any());
+    }
+
+    @Test
+    void recusaDataHoraImpossivel() {
+        horariosLivresNaSegunda("09:30");
+
+        assertThrows(FusoHorarioInvalidoException.class,
+                () -> service.agendar("ana@teste.com", pedido("2026-13-45T99:99:00-03:00")));
+        verify(consultaRepository, never()).save(any());
+    }
+
+    private String calcularHash(String texto) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(texto.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) {
+                    hexString.append('0');
+                }
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
+        }
     }
 }

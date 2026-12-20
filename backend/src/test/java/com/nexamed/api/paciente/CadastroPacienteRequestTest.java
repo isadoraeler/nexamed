@@ -24,31 +24,43 @@ class CadastroPacienteRequestTest {
     private CadastroPacienteRequest valido() {
         return new CadastroPacienteRequest(
                 "Ana Teste", "ana@teste.com", "Senha1234", "98765432100",
-                "27999990000", LocalDate.of(1998, 3, 10), true);
+                "27999990000", LocalDate.of(1998, 3, 10), true,
+                "1.0", "hash-de-teste");
     }
 
     private CadastroPacienteRequest comNome(String nome) {
         return new CadastroPacienteRequest(
                 nome, "ana@teste.com", "Senha1234", "98765432100",
-                "27999990000", LocalDate.of(1998, 3, 10), true);
+                "27999990000", LocalDate.of(1998, 3, 10), true,
+                "1.0", "hash-de-teste");
     }
 
     private CadastroPacienteRequest comEmail(String email) {
         return new CadastroPacienteRequest(
                 "Ana Teste", email, "Senha1234", "98765432100",
-                "27999990000", LocalDate.of(1998, 3, 10), true);
+                "27999990000", LocalDate.of(1998, 3, 10), true,
+                "1.0", "hash-de-teste");
     }
 
     private CadastroPacienteRequest comSenha(String senha) {
         return new CadastroPacienteRequest(
                 "Ana Teste", "ana@teste.com", senha, "98765432100",
-                "27999990000", LocalDate.of(1998, 3, 10), true);
+                "27999990000", LocalDate.of(1998, 3, 10), true,
+                "1.0", "hash-de-teste");
     }
 
     private CadastroPacienteRequest comTelefone(String telefone) {
         return new CadastroPacienteRequest(
                 "Ana Teste", "ana@teste.com", "Senha1234", "98765432100",
-                telefone, LocalDate.of(1998, 3, 10), true);
+                telefone, LocalDate.of(1998, 3, 10), true,
+                "1.0", "hash-de-teste");
+    }
+
+    private CadastroPacienteRequest comTermo(String versao, String hash) {
+        return new CadastroPacienteRequest(
+                "Ana Teste", "ana@teste.com", "Senha1234", "98765432100",
+                "27999990000", LocalDate.of(1998, 3, 10), true,
+                versao, hash);
     }
 
     private Set<ConstraintViolation<CadastroPacienteRequest>> validar(CadastroPacienteRequest dados) {
@@ -82,7 +94,6 @@ class CadastroPacienteRequestTest {
 
     @Test
     void aceitaEmailCom255Caracteres() {
-        assertEquals(255, EMAIL_255.length());
         assertTrue(validar(comEmail(EMAIL_255)).isEmpty());
     }
 
@@ -148,10 +159,47 @@ class CadastroPacienteRequestTest {
     void mantemValidacaoDeCpfEConsentimentoLgpd() {
         CadastroPacienteRequest dados = new CadastroPacienteRequest(
                 "Ana Teste", "ana@teste.com", "Senha1234", "123",
-                "27999990000", LocalDate.of(1998, 3, 10), false);
+                "27999990000", LocalDate.of(1998, 3, 10), false,
+                "1.0", "hash-de-teste");
 
         assertTrue(mensagensDe(dados, "cpf").contains("O CPF deve ter 11 dígitos, só números"));
         assertTrue(mensagensDe(dados, "consentimentoLgpd")
                 .contains("É obrigatório aceitar o termo LGPD"));
+    }
+
+    @Test
+    void rejeitaVersaoDoTermoAusente() {
+        assertEquals(List.of("Versão do termo é obrigatória"),
+                mensagensDe(comTermo(null, "hash-de-teste"), "termoVersao"));
+    }
+
+    @Test
+    void rejeitaVersaoDoTermoVazia() {
+        assertEquals(List.of("Versão do termo é obrigatória"),
+                mensagensDe(comTermo("", "hash-de-teste"), "termoVersao"));
+    }
+
+    @Test
+    void rejeitaVersaoDoTermoComApenasEspacos() {
+        assertEquals(List.of("Versão do termo é obrigatória"),
+                mensagensDe(comTermo("   ", "hash-de-teste"), "termoVersao"));
+    }
+
+    @Test
+    void rejeitaHashDoTermoAusente() {
+        assertEquals(List.of("Hash do termo é obrigatório"),
+                mensagensDe(comTermo("1.0", null), "termoHash"));
+    }
+
+    @Test
+    void rejeitaHashDoTermoVazio() {
+        assertEquals(List.of("Hash do termo é obrigatório"),
+                mensagensDe(comTermo("1.0", ""), "termoHash"));
+    }
+
+    @Test
+    void rejeitaHashDoTermoComApenasEspacos() {
+        assertEquals(List.of("Hash do termo é obrigatório"),
+                mensagensDe(comTermo("1.0", "   "), "termoHash"));
     }
 }

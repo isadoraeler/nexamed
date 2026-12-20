@@ -19,6 +19,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -58,7 +61,8 @@ class DisponibilidadeServiceTest {
                 new Especialidade("Cardiologia", 45));
         paciente = new Paciente(
                 new Usuario("Ana Teste", "ana@teste.com", "hash", Perfil.PACIENTE),
-                "98765432100", "27999990000", LocalDate.of(1998, 3, 10), true);
+                "98765432100", "27999990000", LocalDate.of(1998, 3, 10), true,
+                "1.0", calcularHash("teste"), RELOGIO.instant());
 
         when(medicoRepository.findById(1L)).thenReturn(Optional.of(medico));
     }
@@ -165,5 +169,23 @@ class DisponibilidadeServiceTest {
     void recusaMedicoInexistente() {
         assertThrows(NaoEncontradoException.class,
                 () -> service.calcular(99L, SEGUNDA));
+    }
+
+    private String calcularHash(String texto) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(texto.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) {
+                    hexString.append('0');
+                }
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
+        }
     }
 }
