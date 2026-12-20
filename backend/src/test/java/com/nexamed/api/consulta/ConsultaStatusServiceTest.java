@@ -22,7 +22,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ConsultaStatusServiceTest {
@@ -102,6 +105,17 @@ class ConsultaStatusServiceTest {
     }
 
     @Test
+    void recusaCancelarConsultaJaConcluida() {
+        Consulta consulta = consultaDoPaciente("2026-12-10T09:00:00");
+        consulta.concluir();
+
+        assertThrows(ConflitoException.class, () -> service.cancelar(1L, "ana@teste.com"));
+        assertEquals(StatusConsulta.CONCLUIDA, consulta.getStatus());
+        // O serviço não chama save; a persistência ocorre por dirty checking no @Transactional.
+        verify(repositorio, never()).save(any());
+    }
+
+    @Test
     void recusaCancelarConsultaDeOutraPessoaOuInexistente() {
         when(repositorio.findByIdAndPacienteUsuarioEmail(1L, "bruno@teste.com"))
                 .thenReturn(Optional.empty());
@@ -122,6 +136,18 @@ class ConsultaStatusServiceTest {
 
         assertThrows(ConflitoException.class, () -> service.concluir(1L, "carlos@teste.com"));
         assertEquals(StatusConsulta.AGENDADA, consulta.getStatus());
+    }
+
+    @Test
+    void concluiConsultaExatamenteNoMinutoDeInicio() {
+        // Relógio fixo às 10:00 em Brasília; início exatamente no mesmo minuto.
+        Consulta consulta = consultaDoMedico("2026-12-08T10:00:00");
+
+        Consulta concluida = service.concluir(1L, "carlos@teste.com");
+
+        assertEquals(StatusConsulta.CONCLUIDA, concluida.getStatus());
+        // O serviço não chama save; a persistência ocorre por dirty checking no @Transactional.
+        verify(repositorio, never()).save(any());
     }
 
     @Test

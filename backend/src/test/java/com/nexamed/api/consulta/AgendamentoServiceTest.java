@@ -152,6 +152,15 @@ class AgendamentoServiceTest {
     }
 
     @Test
+    void recusaHorarioExatamenteNoInstanteAtual() {
+        // Relógio fixo: 2026-12-05T13:00:00Z = 2026-12-05T10:00:00-03:00 em America/Sao_Paulo
+        assertThrows(RegraDeNegocioException.class,
+                () -> service.agendar("ana@teste.com", pedido("2026-12-05T10:00:00-03:00")));
+        verifyNoInteractions(disponibilidadeService);
+        verify(consultaRepository, never()).save(any());
+    }
+
+    @Test
     void recusaMedicoInexistente() {
         when(medicoRepository.buscarParaAgendar(99L)).thenReturn(Optional.empty());
 
