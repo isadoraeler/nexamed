@@ -121,6 +121,17 @@ class DisponibilidadeServiceTest {
     }
 
     @Test
+    void disponibilizaUnicoHorarioQuandoPeriodoCabeExatamenteUmaConsulta() {
+        atende(DayOfWeek.MONDAY, "08:00-08:45");
+
+        HorariosDisponiveisResponse resposta = service.calcular(1L, SEGUNDA);
+
+        assertEquals(1, resposta.horarios().size());
+        assertEquals(LocalTime.of(8, 0), resposta.horarios().get(0).inicio());
+        assertEquals(LocalTime.of(8, 45), resposta.horarios().get(0).fim());
+    }
+
+    @Test
     void removeHorarioJaOcupadoPorConsultaAgendada() {
         atende(DayOfWeek.MONDAY, "08:00-12:00");
         comConsultas(SEGUNDA, "09:30-10:15");
@@ -144,6 +155,22 @@ class DisponibilidadeServiceTest {
     }
 
     @Test
+    void naoConsideraSobreposicaoQuandoConsultaApenasEncostaNoHorario() {
+        atende(DayOfWeek.MONDAY, "08:00-12:00");
+        comConsultas(SEGUNDA, "08:45-09:30");
+
+        HorariosDisponiveisResponse resposta = service.calcular(1L, SEGUNDA);
+
+        assertEquals(4, resposta.horarios().size());
+        assertEquals(List.of(
+                        new HorariosDisponiveisResponse.Faixa(LocalTime.of(8, 0), LocalTime.of(8, 45)),
+                        new HorariosDisponiveisResponse.Faixa(LocalTime.of(9, 30), LocalTime.of(10, 15)),
+                        new HorariosDisponiveisResponse.Faixa(LocalTime.of(10, 15), LocalTime.of(11, 0)),
+                        new HorariosDisponiveisResponse.Faixa(LocalTime.of(11, 0), LocalTime.of(11, 45))),
+                resposta.horarios());
+    }
+
+    @Test
     void diaSemAtendimentoNaoTemHorarios() {
         assertTrue(service.calcular(1L, LocalDate.of(2026, 12, 8)).horarios().isEmpty());
     }
@@ -157,6 +184,18 @@ class DisponibilidadeServiceTest {
         assertEquals(2, resposta.horarios().size());
         assertEquals(LocalTime.of(10, 15), resposta.horarios().get(0).inicio());
         assertEquals(LocalTime.of(11, 0), resposta.horarios().get(1).inicio());
+    }
+
+    @Test
+    void naoDisponibilizaHorarioQueComecaExatamenteAgora() {
+        // Relógio fixo: 10:00 em America/Sao_Paulo; slot 10:00-10:45 começa exatamente agora.
+        atende(DayOfWeek.FRIDAY, "10:00-12:00");
+
+        HorariosDisponiveisResponse resposta = service.calcular(1L, SEXTA_HOJE);
+
+        assertEquals(1, resposta.horarios().size());
+        assertEquals(LocalTime.of(10, 45), resposta.horarios().get(0).inicio());
+        assertEquals(LocalTime.of(11, 30), resposta.horarios().get(0).fim());
     }
 
     @Test

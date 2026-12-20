@@ -113,6 +113,17 @@ Nunca coloque esses valores no código nem no Git.
 
 Respostas: `201` (criado), `400` (dados inválidos, consentimento não aceito ou versão/hash do termo inválidos) e `409` (e-mail ou CPF já cadastrado).
 
+## Testes
+
+Para executar a suíte do backend:
+
+```powershell
+cd backend
+.\mvnw.cmd test
+```
+
+No Linux/macOS, use `./mvnw test`. As regras de negócio cobertas, as classes de teste correspondentes e as limitações atuais estão documentadas em [`docs/testes.md`](docs/testes.md).
+
 ## Documentação
 
 - Desenho da API: [`docs/api.md`](docs/api.md)

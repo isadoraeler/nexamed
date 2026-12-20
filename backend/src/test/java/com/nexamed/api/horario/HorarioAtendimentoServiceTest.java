@@ -112,4 +112,12 @@ class HorarioAtendimentoServiceTest {
         assertEquals(LocalTime.of(14, 0), lista.get(1).getHoraInicio());
         assertEquals(DayOfWeek.TUESDAY, lista.get(2).getDiaSemana());
     }
+
+    @Test
+    void recusaListarHorariosDeMedicoInexistente() {
+        when(medicoRepository.existsById(99L)).thenReturn(false);
+
+        assertThrows(NaoEncontradoException.class, () -> service.listar(99L));
+        verify(repositorio, never()).findByMedicoId(any());
+    }
 }

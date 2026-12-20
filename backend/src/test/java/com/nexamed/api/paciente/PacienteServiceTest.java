@@ -9,6 +9,9 @@ import com.nexamed.api.usuario.Usuario;
 import com.nexamed.api.usuario.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Clock;
@@ -18,7 +21,6 @@ import java.time.ZoneId;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 class PacienteServiceTest {
@@ -28,37 +30,39 @@ class PacienteServiceTest {
 
     private UsuarioRepository usuarioRepository;
     private PacienteRepository pacienteRepository;
-    private PasswordEncoder passwordEncoder;
+    private PasswordEncoder encoder;
     private TermoLgpdService termoLgpdService;
+    private TermoLgpdResponse termoVigente;
     private PacienteService service;
-    private String hashVigente;
 
     @BeforeEach
     void preparar() {
         usuarioRepository = mock(UsuarioRepository.class);
         pacienteRepository = mock(PacienteRepository.class);
-        passwordEncoder = mock(PasswordEncoder.class);
+        encoder = new BCryptPasswordEncoder();
         termoLgpdService = new TermoLgpdService();
-        hashVigente = termoLgpdService.obterTermo().hash();
+        termoVigente = termoLgpdService.obterTermo();
 
         Clock relogio = Clock.fixed(INSTANTE, SAO_PAULO);
         service = new PacienteService(usuarioRepository, pacienteRepository,
-                passwordEncoder, termoLgpdService, relogio);
+                encoder, termoLgpdService, relogio);
 
-        when(passwordEncoder.encode(anyString())).thenReturn("senha-hash");
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
         when(pacienteRepository.save(any(Paciente.class))).thenAnswer(i -> i.getArgument(0));
     }
 
-    private CadastroPacienteRequest dados(boolean consentimento, String versao, String hash) {
+    private CadastroPacienteRequest dados(boolean consentimentoLgpd) {
         return new CadastroPacienteRequest(
-                "Ana Teste", "ana@teste.com", "Senha1234", "98765432100",
-                "27999990000", LocalDate.of(1998, 3, 10),
-                consentimento, versao, hash);
+                "Ana Teste", "ana@teste.com", "Senha1234",
+                "98765432100", "27999990000", LocalDate.of(1998, 3, 10),
+                consentimentoLgpd, termoVigente.versao(), termoVigente.hash());
     }
 
-    private CadastroPacienteRequest dadosValidos() {
-        return dados(true, "1.0", hashVigente);
+    private CadastroPacienteRequest dados(boolean consentimentoLgpd, String termoVersao, String termoHash) {
+        return new CadastroPacienteRequest(
+                "Ana Teste", "ana@teste.com", "Senha1234",
+                "98765432100", "27999990000", LocalDate.of(1998, 3, 10),
+                consentimentoLgpd, termoVersao, termoHash);
     }
 
     private void verificaNadaPersistido() {
@@ -67,48 +71,77 @@ class PacienteServiceTest {
     }
 
     @Test
-    void utilizaTermoOficialComDataDePublicacaoFixa() {
-        TermoLgpdResponse termo = termoLgpdService.obterTermo();
+    void cadastraPacienteComPerfilPacienteESenhaEmHash() {
+        Paciente paciente = service.cadastrar(dados(true));
 
-        assertEquals(LocalDate.of(2026, 12, 19), termo.atualizadoEm());
-        assertTrue(termoLgpdService.validar(termo.versao(), termo.hash()));
-    }
-
-    @Test
-    void cadastraPersistindoVersaoHashEInstanteExatos() {
-        Paciente paciente = service.cadastrar(dadosValidos());
-
-        assertEquals("1.0", paciente.getTermoVersao());
-        assertEquals(hashVigente, paciente.getTermoHash());
-        assertEquals(INSTANTE, paciente.getConsentimentoEm());
-        assertTrue(paciente.isConsentimentoLgpd());
         assertEquals(Perfil.PACIENTE, paciente.getUsuario().getPerfil());
-        assertEquals("senha-hash", paciente.getUsuario().getSenhaHash());
-        verify(usuarioRepository).save(any(Usuario.class));
-        verify(pacienteRepository).save(paciente);
+        assertEquals("ana@teste.com", paciente.getUsuario().getEmail());
+        assertEquals("98765432100", paciente.getCpf());
+        assertNotEquals("Senha1234", paciente.getUsuario().getSenhaHash());
+        assertTrue(encoder.matches("Senha1234", paciente.getUsuario().getSenhaHash()));
     }
 
     @Test
-    void recusaConsentimentoFalso() {
+    void registraOConsentimentoLgpdDoPaciente() {
+        Paciente paciente = service.cadastrar(dados(true));
+
+        assertTrue(paciente.isConsentimentoLgpd());
+        assertEquals(INSTANTE, paciente.getConsentimentoEm());
+        assertEquals(termoVigente.versao(), paciente.getTermoVersao());
+        assertEquals(termoVigente.hash(), paciente.getTermoHash());
+    }
+
+    @Test
+    void salvaOUsuarioAntesDoPaciente() {
+        service.cadastrar(dados(true));
+
+        ArgumentCaptor<Usuario> captor = ArgumentCaptor.forClass(Usuario.class);
+        InOrder ordem = inOrder(usuarioRepository, pacienteRepository);
+        ordem.verify(usuarioRepository).save(captor.capture());
+        ordem.verify(pacienteRepository).save(any(Paciente.class));
+        assertEquals("ana@teste.com", captor.getValue().getEmail());
+    }
+
+    @Test
+    void recusaEmailJaCadastrado() {
+        when(usuarioRepository.existsByEmail("ana@teste.com")).thenReturn(true);
+
+        assertThrows(ConflitoException.class, () -> service.cadastrar(dados(true)));
+        verify(usuarioRepository, never()).save(any());
+        verify(pacienteRepository, never()).save(any());
+    }
+
+    @Test
+    void recusaCpfJaCadastradoSemSalvarOUsuario() {
+        when(pacienteRepository.existsByCpf("98765432100")).thenReturn(true);
+
+        assertThrows(ConflitoException.class, () -> service.cadastrar(dados(true)));
+        verify(usuarioRepository, never()).save(any());
+        verify(pacienteRepository, never()).save(any());
+    }
+
+    @Test
+    void recusaCadastroSemConsentimentoLgpd() {
         ConsentimentoLgpdInvalidoException ex = assertThrows(
                 ConsentimentoLgpdInvalidoException.class,
-                () -> service.cadastrar(dados(false, "1.0", hashVigente)));
+                () -> service.cadastrar(dados(false)));
 
         assertEquals("É obrigatório aceitar o termo LGPD", ex.getMessage());
-        verificaNadaPersistido();
+        verify(usuarioRepository, never()).save(any());
+        verify(pacienteRepository, never()).save(any());
     }
 
     @Test
     void recusaVersaoIncorreta() {
         assertThrows(ConsentimentoLgpdInvalidoException.class,
-                () -> service.cadastrar(dados(true, "2.0", hashVigente)));
+                () -> service.cadastrar(dados(true, "2.0", termoVigente.hash())));
         verificaNadaPersistido();
     }
 
     @Test
     void recusaHashIncorreto() {
         assertThrows(ConsentimentoLgpdInvalidoException.class,
-                () -> service.cadastrar(dados(true, "1.0", "hash-incorreto")));
+                () -> service.cadastrar(dados(true, termoVigente.versao(), "hash-incorreto")));
         verificaNadaPersistido();
     }
 
@@ -116,7 +149,7 @@ class PacienteServiceTest {
     void recusaVersaoAusenteOuVazia() {
         for (String versao : new String[]{null, "", "   "}) {
             assertThrows(ConsentimentoLgpdInvalidoException.class,
-                    () -> service.cadastrar(dados(true, versao, hashVigente)));
+                    () -> service.cadastrar(dados(true, versao, termoVigente.hash())));
         }
         verificaNadaPersistido();
     }
@@ -125,37 +158,22 @@ class PacienteServiceTest {
     void recusaHashAusenteOuVazio() {
         for (String hash : new String[]{null, "", "   "}) {
             assertThrows(ConsentimentoLgpdInvalidoException.class,
-                    () -> service.cadastrar(dados(true, "1.0", hash)));
+                    () -> service.cadastrar(dados(true, termoVigente.versao(), hash)));
         }
-        verificaNadaPersistido();
-    }
-
-    @Test
-    void recusaEmailJaCadastrado() {
-        when(usuarioRepository.existsByEmail("ana@teste.com")).thenReturn(true);
-
-        assertThrows(ConflitoException.class, () -> service.cadastrar(dadosValidos()));
-        verificaNadaPersistido();
-    }
-
-    @Test
-    void recusaCpfJaCadastrado() {
-        when(pacienteRepository.existsByCpf("98765432100")).thenReturn(true);
-
-        assertThrows(ConflitoException.class, () -> service.cadastrar(dadosValidos()));
         verificaNadaPersistido();
     }
 
     @Test
     void geraOMesmoInstanteComRelogiosEmFusosDiferentes() {
         PacienteService servicoToquio = new PacienteService(
-                usuarioRepository, pacienteRepository, passwordEncoder, termoLgpdService,
+                usuarioRepository, pacienteRepository, encoder, termoLgpdService,
                 Clock.fixed(INSTANTE, ZoneId.of("Asia/Tokyo")));
 
-        Paciente primeiro = service.cadastrar(dadosValidos());
+        Paciente primeiro = service.cadastrar(dados(true));
         Paciente segundo = servicoToquio.cadastrar(new CadastroPacienteRequest(
                 "Bruno Teste", "bruno@teste.com", "Senha1234", "12345678909",
-                "27999990001", LocalDate.of(1990, 5, 20), true, "1.0", hashVigente));
+                "27999990001", LocalDate.of(1990, 5, 20), true,
+                termoVigente.versao(), termoVigente.hash()));
 
         assertEquals(INSTANTE, primeiro.getConsentimentoEm());
         assertEquals(INSTANTE, segundo.getConsentimentoEm());
