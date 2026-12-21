@@ -52,9 +52,24 @@ Esses scripts de front-end são executados manualmente e não fazem parte do wor
 | Auditoria | Registra usuário, ação, detalhe e data/hora; aceita detalhe nulo e trunca detalhe muito longo; lista todos os registros sem filtro e filtra por ação. | `AuditoriaServiceTest` |
 | Resolução de IP e contexto da aplicação | Usa `remoteAddr` como fonte do IP, retorna valor desconhecido quando ausente e aceita requisição nula. O contexto Spring Boot carrega corretamente. | `ClienteIpResolverTest`, `ApiApplicationTests` |
 
+## Testes de segurança de acesso
+
+Os testes de segurança de acesso ficam em `backend/src/test/java/com/nexamed/api/seguranca/` e usam Spring Boot Test, MockMvc com a cadeia real de filtros de segurança (`springSecurity()`), banco H2 em memória e tokens JWT reais gerados por `JwtService`.
+
+- **`SegurancaTestBase`:** classe base abstrata que sobe o contexto Spring Boot, monta o `MockMvc`, cria usuários `PACIENTE`, `MEDICO` e `ADMIN`, gera um token JWT real para cada perfil e fornece o helper `chamar(metodo, caminho, token, corpo)`. Os usuários são removidos no `@AfterEach`; as subclasses podem limpar dados próprios antes dessa remoção.
+- **`SegurancaAutenticacaoTest` (24 execuções):** cobre 14 rotas protegidas sem token (HTTP 401), as rotas públicas `GET /termo-lgpd`, `POST /pacientes` e `POST /login`, token válido autenticando em `/me`, token adulterado, token com formato inválido, token expirado, token assinado com outro segredo, token de usuário removido, ausência do prefixo `Bearer` e esquema `Basic` recusado.
+- **`SegurancaAutorizacaoTest` (42 execuções):** cobre 17 cenários de acesso negado (HTTP 403) para perfis sem o papel exigido e 25 cenários de acesso permitido: 5 exclusivos de `ADMIN`, 3 de `PACIENTE`, 2 de `MEDICO` e 15 combinações dos três perfis em rotas abertas a qualquer autenticado. As regras verificadas correspondem aos `@PreAuthorize` dos controllers e à configuração de `SecurityConfig`.
+- **Eficácia da autorização:** em verificação manual, a remoção temporária de `@PreAuthorize("hasRole('ADMIN')")` do método `criar` de `EspecialidadeController` (`POST /especialidades`) fez `SegurancaAutorizacaoTest` falhar em 2 cenários: `PACIENTE` recebeu 201 e `MEDICO` recebeu 409 em vez de 403 (o 409 decorreu da especialidade criada pelo primeiro cenário mutado, que permaneceu no banco em memória). Restaurado o arquivo original, a classe voltou a passar com 42/42. Essa verificação é manual e não faz parte da suíte automatizada.
+
+Limitações confirmadas:
+
+- Os testes usam MockMvc e H2 em memória; não exercitam servidor HTTP real nem PostgreSQL.
+- A matriz cobre autorização por perfil (`PACIENTE`, `MEDICO` e `ADMIN`) nas rotas listadas; não é uma matriz exaustiva de isolamento entre usuários do mesmo perfil, como acesso de um paciente aos dados de outro.
+- Não há configuração de execução paralela de testes no projeto; a classe base reutiliza e-mails fixos por execução e a limpeza é sequencial.
+
 ## Limitações conhecidas
 
-- **Segurança por perfil e respostas 401/403:** os testes atuais cobrem o handler de erros, o filtro JWT de forma unitária, o fluxo de login (401/429) e utilizam `SecurityMockMvcRequestPostProcessors.user(...)` nos testes de integração de consulta. Não há uma matriz completa de todos os endpoints protegidos com token real verificando 401 para requisições sem autenticação e 403 para perfis sem permissão. Essa cobertura está prevista para a issue #17.
+- **Segurança por perfil e respostas 401/403:** a matriz de autenticação e autorização com MockMvc, H2 em memória e tokens reais foi adicionada em `SegurancaAutenticacaoTest` e `SegurancaAutorizacaoTest`, descrita na seção "Testes de segurança de acesso". Permanecem as limitações indicadas nessa seção.
 - **Concorrência:** o limitador de tentativas de login possui testes de concorrência, mas o agendamento de consultas não tem teste de concorrência real. Os cenários de conflito de horário e bloqueio do registro do médico são testados com repositórios simulados, sem duas requisições simultâneas disputando o mesmo horário no banco.
 - **Transações e banco:** os testes de integração usam Spring Boot com banco H2 em memória. Não há testes contra PostgreSQL nem cenários de isolamento, bloqueio ou rollback sob concorrência real; parte dos serviços de consulta usa repositórios mockados e verifica o comportamento sem transação real.
 - **Front-end:** existem apenas os scripts de teste em Node com DOM e `fetch` simulados para cadastro LGPD e fusos horários. Não há testes de interface em navegador real (E2E) nem execução desses scripts no workflow Maven/CI do backend nesta etapa.
