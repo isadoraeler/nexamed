@@ -295,12 +295,12 @@ class ConsultaControllerIntegracaoTest {
     }
 
     private LocalDate proximaSegundaFeira() {
-        LocalDate hoje = LocalDate.now(clock);
+        LocalDateTime agora = LocalDateTime.now(clock);
+        LocalDate hoje = agora.toLocalDate();
         while (hoje.getDayOfWeek() != DayOfWeek.MONDAY) {
             hoje = hoje.plusDays(1);
         }
-        LocalDateTime agora = LocalDateTime.now(clock);
-        if (hoje.equals(LocalDate.now(clock)) && agora.toLocalTime().isAfter(LocalTime.of(18, 0))) {
+        if (!hoje.atTime(LocalTime.of(9, 30)).isAfter(agora)) {
             hoje = hoje.plusWeeks(1);
         }
         return hoje;
