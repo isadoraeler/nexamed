@@ -3,6 +3,7 @@ package com.nexamed.api.auditoria;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -18,6 +19,7 @@ class AuditoriaServiceTest {
 
     private static final Clock RELOGIO = Clock.fixed(
             Instant.parse("2026-12-09T13:00:00Z"), ZoneId.of("America/Sao_Paulo"));
+    private static final int MAX_REGISTROS = 3;
 
     private LogAuditoriaRepository repositorio;
     private AuditoriaService service;
@@ -25,7 +27,7 @@ class AuditoriaServiceTest {
     @BeforeEach
     void preparar() {
         repositorio = mock(LogAuditoriaRepository.class);
-        service = new AuditoriaService(repositorio, RELOGIO);
+        service = new AuditoriaService(repositorio, RELOGIO, MAX_REGISTROS);
     }
 
     private LogAuditoria registrado() {
@@ -57,6 +59,42 @@ class AuditoriaServiceTest {
         service.registrar("ana@teste.com", AcaoAuditoria.LOGIN_FALHA, "x".repeat(300));
 
         assertEquals(255, registrado().getDetalhe().length());
+    }
+
+    @Test
+    void cortaUsuarioMuitoLongo() {
+        service.registrar("u".repeat(300), AcaoAuditoria.LOGIN_FALHA, null);
+
+        assertEquals(255, registrado().getUsuario().length());
+    }
+
+    @Test
+    void naoRemoveRegistrosQuandoDentroDoLimite() {
+        when(repositorio.count()).thenReturn((long) MAX_REGISTROS);
+
+        service.registrar("ana@teste.com", AcaoAuditoria.LOGIN_SUCESSO, null);
+
+        verify(repositorio, never()).buscarIdsMaisAntigos(any());
+        verify(repositorio, never()).deletarPorIds(any());
+    }
+
+    @Test
+    void removeMaisAntigosQuandoUltrapassaOLimite() {
+        when(repositorio.count()).thenReturn((long) MAX_REGISTROS + 2);
+        when(repositorio.buscarIdsMaisAntigos(PageRequest.of(0, 2))).thenReturn(List.of(1L, 2L));
+
+        service.registrar("ana@teste.com", AcaoAuditoria.LOGIN_SUCESSO, null);
+
+        verify(repositorio).buscarIdsMaisAntigos(PageRequest.of(0, 2));
+        verify(repositorio).deletarPorIds(List.of(1L, 2L));
+    }
+
+    @Test
+    void rejeitaLimiteDeRegistrosInvalido() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new AuditoriaService(repositorio, RELOGIO, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new AuditoriaService(repositorio, RELOGIO, -1));
     }
 
     @Test
