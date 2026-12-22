@@ -36,10 +36,16 @@ function criarElementoSimulado() {
         type: '',
         name: '',
         id: '',
+        listeners: {},
         setAttribute: () => {},
         removeAttribute: () => {},
         replaceChildren: () => {},
-        addEventListener: () => {},
+        addEventListener(tipo, funcao) {
+            (this.listeners[tipo] ||= []).push(funcao);
+        },
+        disparar(tipo) {
+            for (const funcao of this.listeners[tipo] || []) funcao();
+        },
         append: () => {},
         forEach: () => {},
         elements: {},
@@ -112,6 +118,10 @@ function criarContextoComMocks() {
             status: 200,
             text: async () => JSON.stringify({ dados: [] }),
         }),
+        Formulario: {
+            limparErros: () => {},
+            mostrarMensagem: () => {},
+        },
         Intl,
         Date,
         console,
@@ -158,6 +168,10 @@ const formatarDiaAgenda = contextoAgenda.formatarDia;
 const formatarHoraAgenda = contextoAgenda.formatarHora;
 const formatarDiaConsultas = contextoConsultas.formatarDia;
 const formatarHoraConsultas = contextoConsultas.formatarHora;
+const validarData = contextoAgendar.validarData;
+const formatarData = contextoAgendar.formatarData;
+const formAgendamento = runInContext("form", contextoAgendar);
+const erroDataAgendamento = runInContext("erroData", contextoAgendar);
 
 // ============================================================================
 // TESTES
@@ -273,7 +287,58 @@ function testeObterOffsetSaoPauloDataFutura() {
     assert.strictEqual(offset, "-03:00", "offset esperado para America/Sao_Paulo em data futura é -03:00");
 }
 
-// Teste 10: medição de desempenho de obterOffsetSaoPaulo()
+// Teste 10: ano de 4 dígitos é interpretado corretamente e virada de dia/ano preserva o dia escolhido
+function testeAnoDeQuatroDigitosEViradaDeDia() {
+    const hoje = dataDeHoje();
+    assert.strictEqual(validarData("202"), "Digite o ano com 4 dígitos, por exemplo 2026.");
+    assert.strictEqual(validarData("0202-01-01"), "Digite o ano com 4 dígitos, por exemplo 2026.");
+    assert.strictEqual(validarData("2099-12-31"), "");
+
+    const esperado2026 = "2026-12-31" < hoje ? "Escolha uma data a partir de hoje." : "";
+    assert.strictEqual(validarData("2026-12-31"), esperado2026);
+    assert.notStrictEqual(validarData("2026-12-31"),
+        "Digite o ano com 4 dígitos, por exemplo 2026.");
+    assert.strictEqual(validarData(hoje), "");
+
+    const [ano, mes, dia] = hoje.split("-").map(Number);
+    const anterior = new Date(Date.UTC(ano, mes - 1, dia));
+    anterior.setUTCDate(anterior.getUTCDate() - 1);
+    const ontem = anterior.toISOString().slice(0, 10);
+    assert.strictEqual(validarData(ontem), "Escolha uma data a partir de hoje.");
+
+    assert.ok(formatarData("2026-01-01").includes("01/01/2026"));
+    assert.ok(!formatarData("2026-01-01").includes("31/12/2025"));
+    assert.ok(formatarData("2026-12-31").includes("31/12/2026"));
+
+    assert.strictEqual(obterOffsetSaoPaulo("2026-12-31", "23:30"), "-03:00");
+    assert.strictEqual(
+        new Date("2026-12-31T23:30:00-03:00").toISOString(),
+        "2027-01-01T02:30:00.000Z");
+}
+
+// Teste 11: campo de data não interfere com ano incompleto no change, avisa no blur e aceita 2026
+function testeCampoDataAnoIncompletoELimpezaDeErro() {
+    const campoData = formAgendamento.elements.data;
+    assert.ok(campoData.listeners.change && campoData.listeners.change.length > 0);
+    assert.ok(campoData.listeners.blur && campoData.listeners.blur.length > 0);
+
+    erroDataAgendamento.textContent = "mensagem-anterior";
+    campoData.value = "202";
+    campoData.disparar("change");
+    assert.strictEqual(erroDataAgendamento.textContent, "mensagem-anterior");
+
+    campoData.disparar("blur");
+    assert.strictEqual(erroDataAgendamento.textContent,
+        "Digite o ano com 4 dígitos, por exemplo 2026.");
+
+    campoData.value = "2026-12-31";
+    campoData.disparar("change");
+    const hoje = dataDeHoje();
+    const esperado = "2026-12-31" < hoje ? "Escolha uma data a partir de hoje." : "";
+    assert.strictEqual(erroDataAgendamento.textContent, esperado);
+}
+
+// Teste 12: medição de desempenho de obterOffsetSaoPaulo()
 function testeDesempenhoObterOffsetSaoPaulo() {
     const inicio = process.hrtime.bigint();
     for (let i = 0; i < 100; i++) {
@@ -304,6 +369,8 @@ for (const fuso of fusos) {
         testar("Comparação de instantes funciona", testeComparacaoInstantes);
         testar("Exibição de data segue São Paulo", testeExibicaoDataSaoPaulo);
         testar("obterOffsetSaoPaulo() para data futura", testeObterOffsetSaoPauloDataFutura);
+        testar("ano de 4 dígitos e virada de dia/ano", testeAnoDeQuatroDigitosEViradaDeDia);
+        testar("campo de data com ano incompleto e 2026", testeCampoDataAnoIncompletoELimpezaDeErro);
     });
 }
 
