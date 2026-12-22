@@ -7,6 +7,7 @@ Base local: `http://localhost:8080`. Todas as rotas, exceto as marcadas como pú
 | POST | /pacientes | público | 201 | 400, 409 |
 | POST | /login | público | 200 | 400, 401, 429 |
 | GET | /termo-lgpd | público | 200 | |
+| GET | /termo-lgpd/{versao} | público | 200 | 404 |
 | GET | /me | logado | 200 | 401 |
 | GET | /especialidades | logado | 200 | 401 |
 | POST | /especialidades | ADMIN | 201 | 400, 401, 403, 409 |
@@ -57,7 +58,7 @@ Rota pública. Autentica o usuário com e-mail e senha e devolve um token JWT.
 
 | Status | Quando | Mensagem |
 |---|---|---|
-| 400 | E-mail inválido, campo em branco ou senha acima de 72 bytes (UTF-8) | Lista de erros por campo |
+| 400 | E-mail inválido ou acima de 255 caracteres, campo em branco ou senha acima de 72 bytes (UTF-8) | Lista de erros por campo |
 | 401 | E-mail inexistente ou senha errada | `Credenciais inválidas` (a mesma nos dois casos) |
 | 429 | Bloqueio definitivo por falhas confirmadas | `Muitas tentativas de login. Tente novamente em X segundos.` (ou `1 segundo`) e cabeçalho `Retry-After` com os segundos inteiros de espera, arredondados para cima |
 | 429 | Capacidade temporariamente ocupada por logins em andamento | `Muitas tentativas de login em andamento. Tente novamente em instantes.`, sem cabeçalho `Retry-After` |
@@ -114,6 +115,7 @@ Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha
 **Regras de validação**
 
 - `nome`, `email`, `telefone` e `dataNascimento` são obrigatórios; o e-mail deve ser válido
+- `nome`, `email` e `telefone` têm no máximo 255 caracteres; e-mails acima desse limite recebem 400 com erro no campo, sem chegar ao serviço
 - `senha`: mínimo de 8 caracteres e no máximo 72 bytes em UTF-8 (limite do BCrypt)
 - `cpf`: 11 dígitos, somente números
 - `dataNascimento`: data no passado
@@ -127,11 +129,16 @@ Rota pública. Cadastra um novo paciente (usuário com perfil PACIENTE). A senha
   "id": 1,
   "nome": "Ana Teste",
   "email": "ana@teste.com",
-  "cpf": "***.654.321-**"
+  "cpf": "***.654.321-**",
+  "termoVersao": "1.0",
+  "termoHash": "c9e04ffe4c615e6ae40827792aa69ec9b647a0040dddd4912608ab70e93b6dea",
+  "consentimentoEm": "2026-12-05T13:00:00Z"
 }
 ```
 
-O CPF é devolvido mascarado, e a senha nunca é devolvida.
+O CPF é devolvido mascarado, e a senha nunca é devolvida. A resposta também devolve a prova do consentimento: versão e hash do termo aceitos e o instante (`Instant`, em UTC) em que o aceite foi registrado.
+
+O cadastro, o paciente e o registro de auditoria `CONSENTIMENTO_LGPD_REGISTRADO` (com versão, hash e instante do consentimento no detalhe) são gravados na mesma transação. Se a auditoria falhar, o cadastro é desfeito por completo.
 
 **Erros**
 
@@ -386,16 +393,18 @@ Somente PACIENTE. Agenda uma consulta com um médico. O paciente é identificado
 ```json
 {
   "medicoId": 1,
-  "dataHoraInicio": "2026-12-07T09:30:00"
+  "dataHoraInicio": "2026-12-07T09:30:00-03:00"
 }
 ```
 
 **Regras**
 
+- `dataHoraInicio` deve ser ISO 8601 com offset correspondente a `America/Sao_Paulo` (por exemplo, `-03:00`); ausência, formato inválido ou outro offset retornam 400
 - O horário deve ser futuro e coincidir com um dos horários livres do médico (`GET /medicos/{id}/horarios-disponiveis`)
 - Não pode sobrepor outra consulta AGENDADA do médico; consultas que apenas encostam são permitidas
 - O paciente não pode ter duas consultas AGENDADAS que se sobreponham (409), mesmo com médicos diferentes
-- Para evitar que dois pacientes marquem o mesmo horário ao mesmo tempo, o agendamento bloqueia o registro do médico durante a operação
+- Para evitar que dois pacientes marquem o mesmo horário ao mesmo tempo, o agendamento bloqueia os registros do paciente e do médico durante a operação
+- O agendamento e o registro de auditoria `CONSULTA_AGENDADA` são gravados na mesma transação: se a auditoria falhar, nenhuma consulta é persistida
 
 **Resposta 201**
 
@@ -406,8 +415,8 @@ Somente PACIENTE. Agenda uma consulta com um médico. O paciente é identificado
   "medico": "Dr. Carlos Teste",
   "especialidade": "Cardiologia",
   "paciente": "Ana Teste",
-  "dataHoraInicio": "2026-12-07T09:30:00",
-  "dataHoraFim": "2026-12-07T10:15:00",
+  "dataHoraInicio": "2026-12-07T09:30:00-03:00",
+  "dataHoraFim": "2026-12-07T10:15:00-03:00",
   "status": "AGENDADA"
 }
 ```
@@ -436,8 +445,8 @@ Somente PACIENTE e MEDICO. O paciente vê apenas as próprias consultas e o méd
     "medico": "Dr. Carlos Teste",
     "especialidade": "Cardiologia",
     "paciente": "Ana Teste",
-    "dataHoraInicio": "2026-12-14T09:30:00",
-    "dataHoraFim": "2026-12-14T10:15:00",
+    "dataHoraInicio": "2026-12-14T09:30:00-03:00",
+    "dataHoraFim": "2026-12-14T10:15:00-03:00",
     "status": "AGENDADA"
   }
 ]
@@ -459,6 +468,8 @@ Somente PACIENTE, e apenas para as próprias consultas. Muda o status para `CANC
 - Só consultas `AGENDADA` podem ser canceladas
 - O cancelamento exige no mínimo 24 horas de antecedência (exatamente 24 horas ainda é permitido)
 - Consulta de outra pessoa ou inexistente responde 404, sem revelar que ela existe
+- A linha da consulta é bloqueada durante a transição; requisições simultâneas de cancelamento resultam em uma única mudança de estado e um único registro de auditoria (as demais recebem 409)
+- O cancelamento e o registro de auditoria `CONSULTA_CANCELADA` ocorrem na mesma transação; se a auditoria falhar, o status volta a `AGENDADA`
 
 ### PATCH /consultas/{id}/concluir
 Somente MEDICO, e apenas para as consultas dele. Muda o status para `CONCLUIDA`.
@@ -466,6 +477,8 @@ Somente MEDICO, e apenas para as consultas dele. Muda o status para `CONCLUIDA`.
 **Regras**
 - Só consultas `AGENDADA` podem ser concluídas
 - Só é possível concluir depois do horário de início
+- A linha da consulta é bloqueada durante a transição; conclusões simultâneas resultam em uma única mudança de estado e um único registro de auditoria (as demais recebem 409)
+- A conclusão e o registro de auditoria `CONSULTA_CONCLUIDA` ocorrem na mesma transação; se a auditoria falhar, o status volta a `AGENDADA`
 
 **Resposta 200** (nos dois casos): a consulta atualizada, no mesmo formato do `GET /consultas`.
 
@@ -474,7 +487,7 @@ Somente MEDICO, e apenas para as consultas dele. Muda o status para `CONCLUIDA`.
 | 401 | Token ausente, inválido ou expirado |
 | 403 | Perfil sem permissão para a ação |
 | 404 | Consulta inexistente ou de outra pessoa |
-| 409 | Consulta que não está agendada, cancelamento com menos de 24h ou conclusão antes do início |
+| 409 | Consulta que não está agendada (inclusive em transição simultânea), cancelamento com menos de 24h ou conclusão antes do início |
 
 ## Auditoria
 
@@ -489,8 +502,9 @@ Somente ADMIN. Lista os últimos 100 registros de auditoria, do mais recente par
 | `CONSULTA_AGENDADA` | Paciente agenda uma consulta |
 | `CONSULTA_CANCELADA` | Paciente cancela uma consulta |
 | `CONSULTA_CONCLUIDA` | Médico conclui uma consulta |
+| `CONSENTIMENTO_LGPD_REGISTRADO` | Paciente aceita o termo LGPD no cadastro (o detalhe guarda a versão, o hash e o instante do consentimento) |
 
-Ações que falham (por exemplo, um conflito de horário) não são registradas, exceto o login.
+Ações que falham (por exemplo, um conflito de horário) não são registradas, exceto o login. Agendamento, cancelamento, conclusão e consentimento LGPD gravam a auditoria na mesma transação da operação de negócio: se o registro de auditoria falhar, a operação é desfeita.
 
 **Resposta 200**
 ```json
@@ -506,8 +520,10 @@ Ações que falham (por exemplo, um conflito de horário) não são registradas,
 ```
 
 **Privacidade e integridade**
-- O log guarda apenas o e-mail, a ação, o identificador da consulta e a data/hora: nunca senha, token ou CPF
+- O log guarda apenas o e-mail, a ação, o identificador da consulta (ou versão/hash/instante do termo no consentimento) e a data/hora: nunca senha, token ou CPF
+- Os campos `usuario` e `detalhe` são limitados a 255 caracteres e truncados defensivamente antes de persistir
 - Os registros são somente de acréscimo: não há rota para editar ou apagar
+- Retenção: a propriedade `auditoria.max-registros` (padrão `10000`) limita o total de registros; ao ultrapassar o limite, os mais antigos são removidos na mesma transação do novo registro
 
 | Status | Quando |
 |---|---|
@@ -561,7 +577,13 @@ No `POST /pacientes`, envie `consentimentoLgpd: true`, `termoVersao` com o valor
 
 `atualizadoEm` é a data de publicação da versão do termo. Para a versão `1.0`, essa data é `2026-12-19`; ela não varia com a data atual do servidor nem entre chamadas e só muda quando uma nova versão do termo for publicada. `hash` é o SHA-256 do `texto` oficial.
 
-O sistema registra o aceite explícito, quando ele ocorreu e a versão/hash aceitos. O texto do termo é de portfólio e deve ser revisado por um profissional de direito antes de qualquer uso real.
+O sistema persiste o aceite explícito no paciente (`termoVersao`, `termoHash` e `consentimentoEm`), devolve esses dados na resposta `201` do cadastro e registra o evento `CONSENTIMENTO_LGPD_REGISTRADO` na auditoria, na mesma transação. O texto do termo é de portfólio e deve ser revisado por um profissional de direito antes de qualquer uso real.
+
+### GET /termo-lgpd/{versao}
+
+Rota pública. Devolve uma versão específica do termo no mesmo formato de `GET /termo-lgpd`. Hoje existe a versão `1.0`; versões desconhecidas respondem 404 com `Versão do termo não encontrada`.
+
+O histórico de termos é append-only: quando uma nova versão for publicada, o texto e o hash anteriores continuam disponíveis para comprovar a integridade do consentimento registrado no paciente contra a versão efetivamente aceita. O cadastro sempre exige a versão vigente.
 
 
 ## CORS
