@@ -27,6 +27,10 @@ class MedicoRequestTest {
         return new MedicoRequest("Dr. Carlos Teste", email, "Medico1234", "123456/ES", 1L);
     }
 
+    private MedicoRequest comNome(String nome) {
+        return new MedicoRequest(nome, "carlos@teste.com", "Medico1234", "123456/ES", 1L);
+    }
+
     private MedicoRequest comCrm(String crm) {
         return new MedicoRequest("Dr. Carlos Teste", "carlos@teste.com", "Medico1234", crm, 1L);
     }
@@ -94,6 +98,31 @@ class MedicoRequestTest {
     void mantemValidacaoDeEmail() {
         assertTrue(mensagensDe(comEmail("carlos"), "email").contains("E-mail inválido"));
         assertTrue(mensagensDe(comEmail(" "), "email").contains("E-mail é obrigatório"));
+    }
+
+    @Test
+    void aceitaNomeEEmailCom255Caracteres() {
+        String email255 = "a".repeat(64) + "@" + "b".repeat(63) + "."
+                + "c".repeat(63) + "." + "d".repeat(62);
+        assertEquals(255, email255.length());
+
+        assertTrue(validar(comNome("n".repeat(255))).isEmpty());
+        assertTrue(validar(comEmail(email255)).isEmpty());
+    }
+
+    @Test
+    void rejeitaNomeCom256Caracteres() {
+        assertEquals(List.of("O nome deve ter no máximo 255 caracteres"),
+                mensagensDe(comNome("n".repeat(256)), "nome"));
+    }
+
+    @Test
+    void rejeitaEmailCom256Caracteres() {
+        String email256 = "a".repeat(64) + "@" + "b".repeat(63) + "."
+                + "c".repeat(63) + "." + "d".repeat(63);
+        assertEquals(256, email256.length());
+        assertEquals(List.of("O e-mail deve ter no máximo 255 caracteres"),
+                mensagensDe(comEmail(email256), "email"));
     }
 
     @Test
