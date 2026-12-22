@@ -1,5 +1,7 @@
 package com.nexamed.api.consulta;
 
+import com.nexamed.api.auditoria.AcaoAuditoria;
+import com.nexamed.api.auditoria.AuditoriaService;
 import com.nexamed.api.erro.ConflitoException;
 import com.nexamed.api.erro.FusoHorarioInvalidoException;
 import com.nexamed.api.erro.NaoEncontradoException;
@@ -13,6 +15,7 @@ import com.nexamed.api.usuario.Perfil;
 import com.nexamed.api.usuario.Usuario;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -42,6 +45,7 @@ class AgendamentoServiceTest {
     private MedicoRepository medicoRepository;
     private ConsultaRepository consultaRepository;
     private DisponibilidadeService disponibilidadeService;
+    private AuditoriaService auditoriaService;
     private AgendamentoService service;
     private Medico medico;
     private Paciente paciente;
@@ -52,8 +56,9 @@ class AgendamentoServiceTest {
         medicoRepository = mock(MedicoRepository.class);
         consultaRepository = mock(ConsultaRepository.class);
         disponibilidadeService = mock(DisponibilidadeService.class);
+        auditoriaService = mock(AuditoriaService.class);
         service = new AgendamentoService(pacienteRepository, medicoRepository,
-                consultaRepository, disponibilidadeService, RELOGIO);
+                consultaRepository, disponibilidadeService, auditoriaService, RELOGIO);
 
         medico = new Medico(
                 new Usuario("Dr. Carlos Teste", "carlos@teste.com", "hash", Perfil.MEDICO),
@@ -67,7 +72,11 @@ class AgendamentoServiceTest {
         when(pacienteRepository.findByUsuarioEmail("ana@teste.com")).thenReturn(Optional.of(paciente));
         when(pacienteRepository.buscarParaAgendar(any())).thenReturn(Optional.of(paciente));
         when(medicoRepository.buscarParaAgendar(1L)).thenReturn(Optional.of(medico));
-        when(consultaRepository.save(any(Consulta.class))).thenAnswer(i -> i.getArgument(0));
+        when(consultaRepository.save(any(Consulta.class))).thenAnswer(i -> {
+            Consulta consulta = i.getArgument(0);
+            ReflectionTestUtils.setField(consulta, "id", 42L);
+            return consulta;
+        });
     }
 
     private void horariosLivresNaSegunda(String... inicios) {
@@ -94,6 +103,20 @@ class AgendamentoServiceTest {
         assertEquals(LocalDateTime.parse("2026-12-07T10:15:00"), consulta.getDataHoraFim());
         assertSame(paciente, consulta.getPaciente());
         assertSame(medico, consulta.getMedico());
+        verify(auditoriaService).registrar(
+                "ana@teste.com", AcaoAuditoria.CONSULTA_AGENDADA, "consultaId=42");
+    }
+
+    @Test
+    void registraAuditoriaSomenteDepoisDeSalvarAConsulta() {
+        horariosLivresNaSegunda("09:30");
+
+        service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00-03:00"));
+
+        org.mockito.InOrder ordem = inOrder(consultaRepository, auditoriaService);
+        ordem.verify(consultaRepository).save(any(Consulta.class));
+        ordem.verify(auditoriaService).registrar(
+                "ana@teste.com", AcaoAuditoria.CONSULTA_AGENDADA, "consultaId=42");
     }
 
     @Test
@@ -113,6 +136,7 @@ class AgendamentoServiceTest {
         assertThrows(FusoHorarioInvalidoException.class,
                 () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00-05:00")));
         verify(consultaRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -124,6 +148,7 @@ class AgendamentoServiceTest {
         assertThrows(ConflitoException.class,
                 () -> service.agendar("ana@teste.com", pedido("2026-12-07T09:30:00-03:00")));
         verify(consultaRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
