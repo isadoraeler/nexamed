@@ -225,6 +225,28 @@ class CadastroPacienteControllerIntegracaoTest {
                 "Hash do termo é obrigatório");
     }
 
+    @Test
+    void rejeitaEmailCom256CaracteresSemPersistir() throws Exception {
+        TermoLgpdResponse oficial = termoLgpdService.obterTermo();
+        String email256 = "a".repeat(64) + "@" + "b".repeat(63) + "."
+                + "c".repeat(63) + "." + "d".repeat(63);
+        assertEquals(256, email256.length());
+        String corpo = corpoCadastro(true, oficial.versao(), oficial.hash(), true, true)
+                .replace("\"email\":\"" + emailAtual + "\"", "\"email\":\"" + email256 + "\"");
+
+        mockMvc.perform(post("/pacientes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding("UTF-8")
+                        .content(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Dados inválidos"))
+                .andExpect(jsonPath("$.erros.email")
+                        .value("O e-mail deve ter no máximo 255 caracteres"));
+
+        assertTrue(usuarioRepository.findByEmail(email256).isEmpty());
+        assertTrue(pacienteRepository.findByUsuarioEmail(email256).isEmpty());
+    }
+
     private void assertCadastroRejeitado(String corpo, String campoErro,
                                          String mensagemEsperada) throws Exception {
         long usuariosAntes = usuarioRepository.count();
