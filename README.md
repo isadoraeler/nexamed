@@ -72,14 +72,45 @@ O backend precisa estar em execução em `http://localhost:8080` para que o fron
 - `agenda.html` (agenda do médico: consultas aguardando conclusão, próximas e histórico, com o botão para concluir)
 - `admin.html` (painel do administrador: cadastro de especialidades, médicos e horários de atendimento)
 
+### Rodando tudo com Docker (API + PostgreSQL)
+
+Requisitos: Docker Desktop em execução.
+
+1. Copie o arquivo de exemplo e preencha os valores vazios (senha do banco, `JWT_SECRET` e senha do admin):
+
+```powershell
+Copy-Item .env.example .env
+```
+
+2. Suba a API e o banco:
+
+```powershell
+docker compose up --build -d
+```
+
+A API fica em `http://localhost:8080`, e o PostgreSQL **não** é exposto fora da rede interna do Docker. Os dados ficam em um volume e sobrevivem aos reinícios.
+
+| Comando | O que faz |
+|---|---|
+| `docker compose logs api` | Mostra o log da API |
+| `docker compose down` | Para tudo, **mantendo** os dados |
+| `docker compose down -v` | Para tudo e **apaga** os dados |
+
+O arquivo `.env` contém segredos e **nunca** deve ser enviado ao Git (já está no `.gitignore`).
+
 ### Variáveis de ambiente
 
 | Variável | Obrigatória | Para quê |
 |---|---|---|
 | `JWT_SECRET` | Sim | Chave de assinatura dos tokens (mínimo de 32 caracteres) |
+| `POSTGRES_DB` | Sim, no Docker | Nome do banco criado no PostgreSQL (definido em `.env.example`) |
+| `POSTGRES_USER` | Sim, no Docker | Usuário do PostgreSQL (definido em `.env.example`) |
+| `POSTGRES_PASSWORD` | Sim, no Docker | Senha do banco PostgreSQL do `docker-compose` |
 | `ADMIN_EMAIL` | Não | E-mail do administrador inicial |
 | `ADMIN_SENHA` | Não | Senha do administrador inicial (mínimo de 8 caracteres e no máximo 72 bytes em UTF-8) |
 | `APP_CORS_ORIGENS` | Não | Origens do front-end permitidas pelo CORS, separadas por vírgula (padrão: `http://localhost:5500` e `http://127.0.0.1:5500`) |
+
+No Docker, o `docker-compose.yml` monta automaticamente `SPRING_PROFILES_ACTIVE=postgres` e as variáveis `DB_URL`, `DB_USUARIO` e `DB_SENHA` a partir de `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. O arquivo `.env.example` lista todas as variáveis usadas na execução local.
 
 No PowerShell, defina-as na mesma janela em que vai rodar a API:
 
