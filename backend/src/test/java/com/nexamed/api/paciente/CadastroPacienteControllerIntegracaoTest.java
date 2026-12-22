@@ -1,5 +1,8 @@
 package com.nexamed.api.paciente;
 
+import com.nexamed.api.auditoria.AcaoAuditoria;
+import com.nexamed.api.auditoria.LogAuditoria;
+import com.nexamed.api.auditoria.LogAuditoriaRepository;
 import com.nexamed.api.lgpd.TermoLgpdResponse;
 import com.nexamed.api.lgpd.TermoLgpdService;
 import com.nexamed.api.usuario.Perfil;
@@ -23,6 +26,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -57,6 +61,9 @@ class CadastroPacienteControllerIntegracaoTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private LogAuditoriaRepository logAuditoriaRepository;
+
     private MockMvc mockMvc;
     private String emailAtual;
     private String cpfAtual;
@@ -74,6 +81,11 @@ class CadastroPacienteControllerIntegracaoTest {
 
     @AfterEach
     void limparDadosDoTeste() {
+        List<LogAuditoria> logsDoEmail = logAuditoriaRepository.findTop100ByOrderByIdDesc()
+                .stream()
+                .filter(log -> emailAtual.equals(log.getUsuario()))
+                .toList();
+        logAuditoriaRepository.deleteAll(logsDoEmail);
         pacienteRepository.findByUsuarioEmail(emailAtual)
                 .ifPresent(pacienteRepository::delete);
         pacienteRepository.flush();
@@ -151,6 +163,23 @@ class CadastroPacienteControllerIntegracaoTest {
         assertNotNull(paciente.getConsentimentoEm());
         assertFalse(paciente.getConsentimentoEm().isBefore(antes));
         assertFalse(paciente.getConsentimentoEm().isAfter(depois));
+
+        List<LogAuditoria> logsConsentimento = logAuditoriaRepository.findTop100ByOrderByIdDesc()
+                .stream()
+                .filter(log -> emailAtual.equals(log.getUsuario()))
+                .filter(log -> log.getAcao() == AcaoAuditoria.CONSENTIMENTO_LGPD_REGISTRADO)
+                .toList();
+        assertEquals(1, logsConsentimento.size());
+        LogAuditoria log = logsConsentimento.get(0);
+        String prefixoDetalhe = "termoVersao=" + versaoOficial
+                + ";termoHash=" + hashOficial
+                + ";consentimentoEm=";
+        assertTrue(log.getDetalhe().startsWith(prefixoDetalhe));
+        Instant consentimentoNoLog = Instant.parse(
+                log.getDetalhe().substring(prefixoDetalhe.length()));
+        assertEquals(paciente.getConsentimentoEm(),
+                consentimentoNoLog.truncatedTo(java.time.temporal.ChronoUnit.MICROS));
+        assertTrue(log.getDetalhe().length() <= 255);
     }
 
     @Test
