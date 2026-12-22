@@ -13,6 +13,7 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Optional;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -40,11 +41,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
 
             String token = cabecalho.substring(PREFIXO.length());
-
-            System.out.println("JWT EMAIL: " + jwtService.extrairEmail(token));
-
-            jwtService.extrairEmail(token)
-                    .ifPresent(email -> autenticar(email, request));
+            Optional<String> email = jwtService.extrairEmail(token);
+            email.ifPresent(usuarioEmail -> autenticar(usuarioEmail, request));
         }
 
         filterChain.doFilter(request, response);
@@ -52,12 +50,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private void autenticar(String email, HttpServletRequest request) {
         try {
-            System.out.println("CARREGANDO USUARIO: " + email);
-
             UserDetails detalhes =
                     usuarioDetailsService.loadUserByUsername(email);
-
-            System.out.println("AUTORIDADES: " + detalhes.getAuthorities());
 
             UsernamePasswordAuthenticationToken autenticacao =
                     new UsernamePasswordAuthenticationToken(
@@ -67,13 +61,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     new WebAuthenticationDetailsSource().buildDetails(request));
 
             SecurityContextHolder.getContext().setAuthentication(autenticacao);
-
-            System.out.println("USUARIO AUTENTICADO: "
-                    + SecurityContextHolder.getContext()
-                    .getAuthentication().isAuthenticated());
-
         } catch (UsernameNotFoundException e) {
-            System.out.println("USUARIO NAO ENCONTRADO: " + email);
+            // Usuário removido ou inexistente: segue sem autenticação (401 nas rotas protegidas).
         }
     }
 }
