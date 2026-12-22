@@ -1,7 +1,9 @@
 
 package com.nexamed.api.consulta;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -51,7 +53,11 @@ public interface ConsultaRepository extends JpaRepository<Consulta, Long> {
 
     List<Consulta> findByMedicoUsuarioEmailOrderByDataHoraInicioAsc(String email);
 
+    // Transições de estado (cancelar/concluir) bloqueiam a linha da consulta
+    // para impedir que duas requisições simultâneas leiam o mesmo status AGENDADA.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Consulta> findByIdAndPacienteUsuarioEmail(Long id, String email);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Consulta> findByIdAndMedicoUsuarioEmail(Long id, String email);
 }

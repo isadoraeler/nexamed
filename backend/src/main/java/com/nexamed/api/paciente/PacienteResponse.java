@@ -1,6 +1,9 @@
 package com.nexamed.api.paciente;
 
-public record PacienteResponse(Long id, String nome, String email, String cpf) {
+import java.time.Instant;
+
+public record PacienteResponse(Long id, String nome, String email, String cpf,
+                               String termoVersao, String termoHash, Instant consentimentoEm) {
 
     public static PacienteResponse de(Paciente paciente) {
         String cpf = paciente.getCpf();
@@ -9,6 +12,9 @@ public record PacienteResponse(Long id, String nome, String email, String cpf) {
                 paciente.getId(),
                 paciente.getUsuario().getNome(),
                 paciente.getUsuario().getEmail(),
-                cpfMascarado);
+                cpfMascarado,
+                paciente.getTermoVersao(),
+                paciente.getTermoHash(),
+                paciente.getConsentimentoEm());
     }
 }

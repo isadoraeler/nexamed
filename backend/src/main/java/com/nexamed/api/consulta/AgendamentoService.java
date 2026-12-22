@@ -1,5 +1,7 @@
 package com.nexamed.api.consulta;
 
+import com.nexamed.api.auditoria.AcaoAuditoria;
+import com.nexamed.api.auditoria.AuditoriaService;
 import com.nexamed.api.erro.ConflitoException;
 import com.nexamed.api.erro.FusoHorarioInvalidoException;
 import com.nexamed.api.erro.NaoEncontradoException;
@@ -28,17 +30,20 @@ public class AgendamentoService {
     private final MedicoRepository medicoRepository;
     private final ConsultaRepository consultaRepository;
     private final DisponibilidadeService disponibilidadeService;
+    private final AuditoriaService auditoriaService;
     private final Clock clock;
 
     public AgendamentoService(PacienteRepository pacienteRepository,
                               MedicoRepository medicoRepository,
                               ConsultaRepository consultaRepository,
                               DisponibilidadeService disponibilidadeService,
+                              AuditoriaService auditoriaService,
                               Clock clock) {
         this.pacienteRepository = pacienteRepository;
         this.medicoRepository = medicoRepository;
         this.consultaRepository = consultaRepository;
         this.disponibilidadeService = disponibilidadeService;
+        this.auditoriaService = auditoriaService;
         this.clock = clock;
     }
 
@@ -94,7 +99,10 @@ public class AgendamentoService {
             throw new ConflitoException("Você já tem uma consulta neste horário");
         }
 
-        return consultaRepository.save(new Consulta(paciente, medico, inicio, fim));
+        Consulta consulta = consultaRepository.save(new Consulta(paciente, medico, inicio, fim));
+        auditoriaService.registrar(
+                emailPaciente, AcaoAuditoria.CONSULTA_AGENDADA, "consultaId=" + consulta.getId());
+        return consulta;
     }
 
     private void validarOffsetSaoPaulo(OffsetDateTime dataHora) {

@@ -1,5 +1,6 @@
 package com.nexamed.api.paciente;
 
+import com.nexamed.api.auditoria.AuditoriaService;
 import com.nexamed.api.lgpd.TermoLgpdService;
 import com.nexamed.api.usuario.UsuarioRepository;
 import jakarta.persistence.EntityManager;
@@ -36,11 +37,14 @@ class PacientePersistenciaIntegracaoTest {
     private TermoLgpdService termoLgpdService;
 
     @Autowired
+    private AuditoriaService auditoriaService;
+
+    @Autowired
     private EntityManager entityManager;
 
     private PacienteService servicoComRelogioFixo() {
         return new PacienteService(usuarioRepository, pacienteRepository,
-                passwordEncoder, termoLgpdService,
+                passwordEncoder, termoLgpdService, auditoriaService,
                 Clock.fixed(INSTANTE, SAO_PAULO));
     }
 

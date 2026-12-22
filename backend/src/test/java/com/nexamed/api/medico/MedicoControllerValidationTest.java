@@ -62,4 +62,41 @@ class MedicoControllerValidationTest {
 
         verifyNoInteractions(service);
     }
+
+    @Test
+    void rejeitaEmailCom256CaracteresAntesDeChamarOServico() throws Exception {
+        String email256 = "a".repeat(64) + "@" + "b".repeat(63) + "."
+                + "c".repeat(63) + "." + "d".repeat(63);
+        String corpo = "{\"nome\":\"Dr. Carlos Teste\",\"email\":\"" + email256
+                + "\",\"senha\":\"12345678\",\"crm\":\"123456/ES\",\"especialidadeId\":1}";
+
+        mockMvc.perform(post("/medicos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding("UTF-8")
+                        .content(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Dados inválidos"))
+                .andExpect(jsonPath("$.erros.email")
+                        .value("O e-mail deve ter no máximo 255 caracteres"));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void rejeitaNomeCom256CaracteresAntesDeChamarOServico() throws Exception {
+        String corpo = "{\"nome\":\"" + "n".repeat(256)
+                + "\",\"email\":\"carlos@teste.com\",\"senha\":\"12345678\","
+                + "\"crm\":\"123456/ES\",\"especialidadeId\":1}";
+
+        mockMvc.perform(post("/medicos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding("UTF-8")
+                        .content(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Dados inválidos"))
+                .andExpect(jsonPath("$.erros.nome")
+                        .value("O nome deve ter no máximo 255 caracteres"));
+
+        verifyNoInteractions(service);
+    }
 }

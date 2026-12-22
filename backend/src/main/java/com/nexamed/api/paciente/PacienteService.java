@@ -1,5 +1,7 @@
 package com.nexamed.api.paciente;
 
+import com.nexamed.api.auditoria.AcaoAuditoria;
+import com.nexamed.api.auditoria.AuditoriaService;
 import com.nexamed.api.erro.ConflitoException;
 import com.nexamed.api.erro.ConsentimentoLgpdInvalidoException;
 import com.nexamed.api.lgpd.TermoLgpdService;
@@ -20,17 +22,20 @@ public class PacienteService {
     private final PacienteRepository pacienteRepository;
     private final PasswordEncoder passwordEncoder;
     private final TermoLgpdService termoLgpdService;
+    private final AuditoriaService auditoriaService;
     private final Clock clock;
 
     public PacienteService(UsuarioRepository usuarioRepository,
                            PacienteRepository pacienteRepository,
                            PasswordEncoder passwordEncoder,
                            TermoLgpdService termoLgpdService,
+                           AuditoriaService auditoriaService,
                            Clock clock) {
         this.usuarioRepository = usuarioRepository;
         this.pacienteRepository = pacienteRepository;
         this.passwordEncoder = passwordEncoder;
         this.termoLgpdService = termoLgpdService;
+        this.auditoriaService = auditoriaService;
         this.clock = clock;
     }
 
@@ -63,7 +68,16 @@ public class PacienteService {
                 dados.termoHash(),
                 consentimentoEm
         );
-        return pacienteRepository.save(paciente);
+        Paciente pacienteSalvo = pacienteRepository.save(paciente);
+
+        auditoriaService.registrar(
+                dados.email(),
+                AcaoAuditoria.CONSENTIMENTO_LGPD_REGISTRADO,
+                "termoVersao=" + pacienteSalvo.getTermoVersao()
+                        + ";termoHash=" + pacienteSalvo.getTermoHash()
+                        + ";consentimentoEm=" + pacienteSalvo.getConsentimentoEm());
+
+        return pacienteSalvo;
     }
 
     private void validarConsentimentoLgpd(CadastroPacienteRequest dados) {

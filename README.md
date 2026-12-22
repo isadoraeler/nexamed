@@ -109,6 +109,7 @@ O arquivo `.env` contém segredos e **nunca** deve ser enviado ao Git (já está
 | `ADMIN_EMAIL` | Não | E-mail do administrador inicial |
 | `ADMIN_SENHA` | Não | Senha do administrador inicial (mínimo de 8 caracteres e no máximo 72 bytes em UTF-8) |
 | `APP_CORS_ORIGENS` | Não | Origens do front-end permitidas pelo CORS, separadas por vírgula (padrão: `http://localhost:5500` e `http://127.0.0.1:5500`) |
+| `AUDITORIA_MAXREGISTROS` | Não | Total máximo de registros de auditoria mantidos (padrão: `10000`); ao ultrapassar, os mais antigos são removidos |
 
 No Docker, o `docker-compose.yml` monta automaticamente `SPRING_PROFILES_ACTIVE=postgres` e as variáveis `DB_URL`, `DB_USUARIO` e `DB_SENHA` a partir de `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. O arquivo `.env.example` lista todas as variáveis usadas na execução local.
 
@@ -142,7 +143,7 @@ Nunca coloque esses valores no código nem no Git.
 
 `consentimentoLgpd`, `termoVersao` e `termoHash` são obrigatórios. A versão e o hash oficiais devem ser obtidos em `GET /termo-lgpd` e enviados exatamente como retornados (o exemplo usa a versão vigente `1.0`).
 
-Respostas: `201` (criado), `400` (dados inválidos, consentimento não aceito ou versão/hash do termo inválidos) e `409` (e-mail ou CPF já cadastrado).
+Respostas: `201` (criado, com `termoVersao`, `termoHash` e `consentimentoEm` na resposta como prova do aceite), `400` (dados inválidos, consentimento não aceito ou versão/hash do termo inválidos) e `409` (e-mail ou CPF já cadastrado). O aceite também gera o registro de auditoria `CONSENTIMENTO_LGPD_REGISTRADO` na mesma transação do cadastro.
 
 ## Testes
 

@@ -1,5 +1,7 @@
 package com.nexamed.api.paciente;
 
+import com.nexamed.api.auditoria.AcaoAuditoria;
+import com.nexamed.api.auditoria.AuditoriaService;
 import com.nexamed.api.erro.ConflitoException;
 import com.nexamed.api.erro.ConsentimentoLgpdInvalidoException;
 import com.nexamed.api.lgpd.TermoLgpdResponse;
@@ -32,6 +34,7 @@ class PacienteServiceTest {
     private PacienteRepository pacienteRepository;
     private PasswordEncoder encoder;
     private TermoLgpdService termoLgpdService;
+    private AuditoriaService auditoriaService;
     private TermoLgpdResponse termoVigente;
     private PacienteService service;
 
@@ -41,11 +44,12 @@ class PacienteServiceTest {
         pacienteRepository = mock(PacienteRepository.class);
         encoder = new BCryptPasswordEncoder();
         termoLgpdService = new TermoLgpdService();
+        auditoriaService = mock(AuditoriaService.class);
         termoVigente = termoLgpdService.obterTermo();
 
         Clock relogio = Clock.fixed(INSTANTE, SAO_PAULO);
         service = new PacienteService(usuarioRepository, pacienteRepository,
-                encoder, termoLgpdService, relogio);
+                encoder, termoLgpdService, auditoriaService, relogio);
 
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
         when(pacienteRepository.save(any(Paciente.class))).thenAnswer(i -> i.getArgument(0));
@@ -68,6 +72,7 @@ class PacienteServiceTest {
     private void verificaNadaPersistido() {
         verify(usuarioRepository, never()).save(any(Usuario.class));
         verify(pacienteRepository, never()).save(any(Paciente.class));
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -79,6 +84,34 @@ class PacienteServiceTest {
         assertEquals("98765432100", paciente.getCpf());
         assertNotEquals("Senha1234", paciente.getUsuario().getSenhaHash());
         assertTrue(encoder.matches("Senha1234", paciente.getUsuario().getSenhaHash()));
+    }
+
+    @Test
+    void registraAuditoriaDoConsentimentoComVersaoHashEInstante() {
+        service.cadastrar(dados(true));
+
+        ArgumentCaptor<String> detalhe = ArgumentCaptor.forClass(String.class);
+        verify(auditoriaService).registrar(
+                org.mockito.ArgumentMatchers.eq("ana@teste.com"),
+                org.mockito.ArgumentMatchers.eq(AcaoAuditoria.CONSENTIMENTO_LGPD_REGISTRADO),
+                detalhe.capture());
+        assertEquals("termoVersao=" + termoVigente.versao()
+                        + ";termoHash=" + termoVigente.hash()
+                        + ";consentimentoEm=" + INSTANTE,
+                detalhe.getValue());
+        assertTrue(detalhe.getValue().length() <= 255);
+    }
+
+    @Test
+    void registraAuditoriaDepoisDeSalvarOPaciente() {
+        service.cadastrar(dados(true));
+
+        InOrder ordem = inOrder(pacienteRepository, auditoriaService);
+        ordem.verify(pacienteRepository).save(any(Paciente.class));
+        ordem.verify(auditoriaService).registrar(
+                org.mockito.ArgumentMatchers.eq("ana@teste.com"),
+                org.mockito.ArgumentMatchers.eq(AcaoAuditoria.CONSENTIMENTO_LGPD_REGISTRADO),
+                any(String.class));
     }
 
     @Test
@@ -109,6 +142,7 @@ class PacienteServiceTest {
         assertThrows(ConflitoException.class, () -> service.cadastrar(dados(true)));
         verify(usuarioRepository, never()).save(any());
         verify(pacienteRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -118,6 +152,7 @@ class PacienteServiceTest {
         assertThrows(ConflitoException.class, () -> service.cadastrar(dados(true)));
         verify(usuarioRepository, never()).save(any());
         verify(pacienteRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -167,7 +202,7 @@ class PacienteServiceTest {
     void geraOMesmoInstanteComRelogiosEmFusosDiferentes() {
         PacienteService servicoToquio = new PacienteService(
                 usuarioRepository, pacienteRepository, encoder, termoLgpdService,
-                Clock.fixed(INSTANTE, ZoneId.of("Asia/Tokyo")));
+                auditoriaService, Clock.fixed(INSTANTE, ZoneId.of("Asia/Tokyo")));
 
         Paciente primeiro = service.cadastrar(dados(true));
         Paciente segundo = servicoToquio.cadastrar(new CadastroPacienteRequest(

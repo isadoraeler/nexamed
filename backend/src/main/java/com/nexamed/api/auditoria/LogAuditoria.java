@@ -12,7 +12,7 @@ public class LogAuditoria {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 255)
     private String usuario;
 
     @Enumerated(EnumType.STRING)

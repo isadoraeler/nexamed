@@ -1,5 +1,7 @@
 package com.nexamed.api.consulta;
 
+import com.nexamed.api.auditoria.AcaoAuditoria;
+import com.nexamed.api.auditoria.AuditoriaService;
 import com.nexamed.api.erro.ConflitoException;
 import com.nexamed.api.erro.NaoEncontradoException;
 import com.nexamed.api.especialidade.Especialidade;
@@ -9,6 +11,7 @@ import com.nexamed.api.usuario.Perfil;
 import com.nexamed.api.usuario.Usuario;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -26,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ConsultaStatusServiceTest {
@@ -35,6 +39,7 @@ class ConsultaStatusServiceTest {
     private static final Clock RELOGIO = Clock.fixed(Instant.parse("2026-12-08T13:00:00Z"), ZONA);
 
     private ConsultaRepository repositorio;
+    private AuditoriaService auditoriaService;
     private ConsultaStatusService service;
     private Medico medico;
     private Paciente paciente;
@@ -42,7 +47,8 @@ class ConsultaStatusServiceTest {
     @BeforeEach
     void preparar() {
         repositorio = mock(ConsultaRepository.class);
-        service = new ConsultaStatusService(repositorio, RELOGIO);
+        auditoriaService = mock(AuditoriaService.class);
+        service = new ConsultaStatusService(repositorio, auditoriaService, RELOGIO);
         medico = new Medico(
                 new Usuario("Dr. Carlos Teste", "carlos@teste.com", "hash", Perfil.MEDICO),
                 "123456/ES",
@@ -55,7 +61,9 @@ class ConsultaStatusServiceTest {
 
     private Consulta consulta(String inicio) {
         LocalDateTime i = LocalDateTime.parse(inicio);
-        return new Consulta(paciente, medico, i, i.plusMinutes(45));
+        Consulta consulta = new Consulta(paciente, medico, i, i.plusMinutes(45));
+        ReflectionTestUtils.setField(consulta, "id", 1L);
+        return consulta;
     }
 
     private Consulta consultaDoPaciente(String inicio) {
@@ -79,6 +87,8 @@ class ConsultaStatusServiceTest {
         Consulta cancelada = service.cancelar(1L, "ana@teste.com");
 
         assertEquals(StatusConsulta.CANCELADA, cancelada.getStatus());
+        verify(auditoriaService).registrar(
+                "ana@teste.com", AcaoAuditoria.CONSULTA_CANCELADA, "consultaId=1");
     }
 
     @Test
@@ -94,6 +104,7 @@ class ConsultaStatusServiceTest {
 
         assertThrows(ConflitoException.class, () -> service.cancelar(1L, "ana@teste.com"));
         assertEquals(StatusConsulta.AGENDADA, consulta.getStatus());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -102,6 +113,7 @@ class ConsultaStatusServiceTest {
         consulta.cancelar();
 
         assertThrows(ConflitoException.class, () -> service.cancelar(1L, "ana@teste.com"));
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -113,6 +125,7 @@ class ConsultaStatusServiceTest {
         assertEquals(StatusConsulta.CONCLUIDA, consulta.getStatus());
         // O serviço não chama save; a persistência ocorre por dirty checking no @Transactional.
         verify(repositorio, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -121,6 +134,7 @@ class ConsultaStatusServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(NaoEncontradoException.class, () -> service.cancelar(1L, "bruno@teste.com"));
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -128,6 +142,8 @@ class ConsultaStatusServiceTest {
         consultaDoMedico("2026-12-08T09:00:00");
 
         assertEquals(StatusConsulta.CONCLUIDA, service.concluir(1L, "carlos@teste.com").getStatus());
+        verify(auditoriaService).registrar(
+                "carlos@teste.com", AcaoAuditoria.CONSULTA_CONCLUIDA, "consultaId=1");
     }
 
     @Test
@@ -136,6 +152,7 @@ class ConsultaStatusServiceTest {
 
         assertThrows(ConflitoException.class, () -> service.concluir(1L, "carlos@teste.com"));
         assertEquals(StatusConsulta.AGENDADA, consulta.getStatus());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -156,6 +173,7 @@ class ConsultaStatusServiceTest {
         consulta.concluir();
 
         assertThrows(ConflitoException.class, () -> service.concluir(1L, "carlos@teste.com"));
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -164,6 +182,7 @@ class ConsultaStatusServiceTest {
         consulta.cancelar();
 
         assertThrows(ConflitoException.class, () -> service.concluir(1L, "carlos@teste.com"));
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -172,6 +191,7 @@ class ConsultaStatusServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(NaoEncontradoException.class, () -> service.concluir(1L, "marta@teste.com"));
+        verifyNoInteractions(auditoriaService);
     }
 
     private String calcularHash(String texto) {

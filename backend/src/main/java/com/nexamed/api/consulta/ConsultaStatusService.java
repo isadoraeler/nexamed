@@ -1,5 +1,7 @@
 package com.nexamed.api.consulta;
 
+import com.nexamed.api.auditoria.AcaoAuditoria;
+import com.nexamed.api.auditoria.AuditoriaService;
 import com.nexamed.api.erro.ConflitoException;
 import com.nexamed.api.erro.NaoEncontradoException;
 import org.springframework.stereotype.Service;
@@ -15,10 +17,14 @@ public class ConsultaStatusService {
     private static final Duration ANTECEDENCIA_MINIMA = Duration.ofHours(24);
 
     private final ConsultaRepository consultaRepository;
+    private final AuditoriaService auditoriaService;
     private final Clock clock;
 
-    public ConsultaStatusService(ConsultaRepository consultaRepository, Clock clock) {
+    public ConsultaStatusService(ConsultaRepository consultaRepository,
+                                 AuditoriaService auditoriaService,
+                                 Clock clock) {
         this.consultaRepository = consultaRepository;
+        this.auditoriaService = auditoriaService;
         this.clock = clock;
     }
 
@@ -35,6 +41,8 @@ public class ConsultaStatusService {
         }
 
         consulta.cancelar();
+        auditoriaService.registrar(
+                emailPaciente, AcaoAuditoria.CONSULTA_CANCELADA, "consultaId=" + consulta.getId());
         return consulta;
     }
 
@@ -49,6 +57,8 @@ public class ConsultaStatusService {
         }
 
         consulta.concluir();
+        auditoriaService.registrar(
+                emailMedico, AcaoAuditoria.CONSULTA_CONCLUIDA, "consultaId=" + consulta.getId());
         return consulta;
     }
 

@@ -370,6 +370,23 @@ class AuthControllerRateLimitTest {
     }
 
     @Test
+    void emailCom256CaracteresRetorna400SemAutenticarAuditarNemLimitar() throws Exception {
+        String email256 = "a".repeat(64) + "@" + "b".repeat(63) + "."
+                + "c".repeat(63) + "." + "d".repeat(63);
+        assertEquals(256, email256.length());
+
+        mockMvc.perform(login(email256, SENHA, IP))
+                .andExpect(status().isBadRequest())
+                .andExpect(header().doesNotExist(HttpHeaders.RETRY_AFTER))
+                .andExpect(jsonPath("$.mensagem").value("Dados inválidos"))
+                .andExpect(jsonPath("$.erros.email")
+                        .value("O e-mail deve ter no máximo 255 caracteres"));
+
+        verifyNoInteractions(authenticationManager, auditoriaService);
+        assertEquals(0, limitador.quantidadeDeEntradas());
+    }
+
+    @Test
     void failOpenQuandoLimitadorFalhaNaReservaPreservaLogin200() throws Exception {
         LoginRateLimiter limitadorComFalha = spy(limitador);
         doThrow(new IllegalStateException("limitador indisponível"))
