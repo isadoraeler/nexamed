@@ -42,7 +42,7 @@ jobs:
 
       - name: Guardar os relatórios de teste (se algo falhar)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: relatorios-de-teste
           path: backend/target/surefire-reports/
