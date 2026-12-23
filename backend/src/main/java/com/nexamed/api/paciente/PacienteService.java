@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Service
 public class PacienteService {
@@ -57,7 +58,7 @@ public class PacienteService {
                 Perfil.PACIENTE);
         usuarioRepository.save(usuario);
 
-        Instant consentimentoEm = clock.instant();
+        Instant consentimentoEm = clock.instant().truncatedTo(ChronoUnit.MICROS);
         Paciente paciente = new Paciente(
                 usuario,
                 dados.cpf(),

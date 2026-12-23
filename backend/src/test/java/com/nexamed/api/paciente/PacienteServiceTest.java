@@ -199,6 +199,25 @@ class PacienteServiceTest {
     }
 
     @Test
+    void normalizaConsentimentoParaMicrossegundosAntesDePersistirEAuditar() {
+        Instant comNanos = Instant.parse("2026-12-05T13:00:00.123456789Z");
+        Instant esperado = Instant.parse("2026-12-05T13:00:00.123456Z");
+        PacienteService servicoComNanos = new PacienteService(
+                usuarioRepository, pacienteRepository, encoder, termoLgpdService,
+                auditoriaService, Clock.fixed(comNanos, SAO_PAULO));
+
+        Paciente paciente = servicoComNanos.cadastrar(dados(true));
+
+        assertEquals(esperado, paciente.getConsentimentoEm());
+        ArgumentCaptor<String> detalhe = ArgumentCaptor.forClass(String.class);
+        verify(auditoriaService).registrar(
+                org.mockito.ArgumentMatchers.eq("ana@teste.com"),
+                org.mockito.ArgumentMatchers.eq(AcaoAuditoria.CONSENTIMENTO_LGPD_REGISTRADO),
+                detalhe.capture());
+        assertTrue(detalhe.getValue().endsWith(";consentimentoEm=" + esperado));
+    }
+
+    @Test
     void geraOMesmoInstanteComRelogiosEmFusosDiferentes() {
         PacienteService servicoToquio = new PacienteService(
                 usuarioRepository, pacienteRepository, encoder, termoLgpdService,

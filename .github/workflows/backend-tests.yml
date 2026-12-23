@@ -11,6 +11,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@v4
@@ -22,9 +23,14 @@ jobs:
           java-version: 21
           cache: maven
 
+      # Garante execução mesmo se o bit de permissão não for preservado no checkout
+      - name: Dar permissão de execução ao Maven Wrapper
+        working-directory: backend
+        run: chmod +x mvnw
+
       - name: Executar testes do backend
         working-directory: backend
-        run: ./mvnw -B test
+        run: ./mvnw -B -ntp test
 
       - name: Upload dos relatórios do Surefire (em caso de falha)
         if: failure()
