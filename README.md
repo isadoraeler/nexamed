@@ -1,5 +1,7 @@
 # NexaMed 🏥
 
+[![CI](https://github.com/isadoraeler/nexamed/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/isadoraeler/nexamed/actions/workflows/ci.yml)
+
 **Agendamento de consultas com foco em segurança de dados.**
 
 > ⚠️ Projeto acadêmico e de portfólio. Todos os dados são fictícios.
@@ -155,6 +157,8 @@ cd backend
 ```
 
 No Linux/macOS, use `./mvnw test`. As regras de negócio cobertas, as classes de teste correspondentes e as limitações atuais estão documentadas em [`docs/testes.md`](docs/testes.md).
+
+O GitHub Actions executa a suíte do backend automaticamente a cada Pull Request e a cada push na branch `main`, usando Java 21 (Temurin) e o Maven Wrapper. O workflow `CI` também constrói a imagem Docker da API sem publicá-la, e os relatórios do Surefire ficam disponíveis como artefato quando os testes falham. Os detalhes estão em [`docs/testes.md`](docs/testes.md#integração-contínua-ci).
 
 ## Documentação
 

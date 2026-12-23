@@ -73,3 +73,28 @@ Limitações confirmadas:
 - **Concorrência:** há testes de concorrência real com H2 em memória usando threads, `CountDownLatch` e transações separadas para reservas do limitador de login, agendamentos simultâneos do mesmo horário e transições simultâneas de consulta (cancelar/concluir), incluindo cenários determinísticos que seguram o lock de uma transação e verificam o bloqueio da segunda até o commit. Esses testes não substituem uma validação de concorrência contra PostgreSQL nem contra o Compose.
 - **Transações e banco:** os testes de integração usam Spring Boot com banco H2 em memória. Cobrem rollback de consulta e de consentimento quando a auditoria falha, além de bloqueio pessimista e concorrência de transições; não há suíte automatizada contra PostgreSQL (a validação PostgreSQL/Docker é manual, conforme a issue de Docker). Parte dos serviços ainda usa repositórios mockados para regras unitárias.
 - **Front-end:** existem apenas os scripts de teste em Node com DOM e `fetch` simulados para cadastro LGPD e fusos horários (incluindo `validarData`, ano incompleto e virada de dia/ano). Não há testes de interface em navegador real (E2E) nem execução desses scripts no workflow Maven/CI do backend nesta etapa.
+
+## Integração contínua (CI)
+
+Os workflows ficam em `.github/workflows/`, executam no GitHub Actions e usam `permissions: contents: read` (somente leitura do repositório), sem segredos nem publicação de imagens.
+
+### `ci.yml` (`CI`)
+
+- Disparado em `push` para `main` e em `pull_request`.
+- Em Pull Requests, o `concurrency` cancela execuções antigas da mesma branch.
+- Job `testes` (`Testes (Java 21)`): `ubuntu-latest`, `timeout-minutes: 15`, checkout, Java 21 Temurin com `cache: maven`, `chmod +x mvnw` e `./mvnw -B -ntp test` em `backend`.
+- Em falha, envia `backend/target/surefire-reports/` como artefato `relatorios-de-teste`, com retenção de 7 dias.
+- Job `imagem-docker`: `ubuntu-latest`, `timeout-minutes: 20`, checkout e `docker build --tag nexamed-api:ci ./backend`, sem publicar a imagem.
+
+### `backend-tests.yml` (`Backend Tests`)
+
+- Disparado em `pull_request` para `main`.
+- Job `test`: `ubuntu-latest`, `timeout-minutes: 15`, checkout, Java 21 Temurin com `cache: maven`, `chmod +x mvnw` e `./mvnw -B -ntp test` em `backend`.
+- Em falha, envia `backend/target/surefire-reports/*` como artefato `surefire-reports`, com retenção de 7 dias.
+
+### Limitações do CI
+
+- O CI não executa os scripts de teste Node.js do front-end.
+- O job Docker apenas constrói a imagem; não sobe containers, não executa o Compose nem testa contra PostgreSQL real.
+- A suíte de testes continua usando H2 em memória; a validação PostgreSQL/Docker é manual.
+- O cache Maven reduz o tempo de download, mas não substitui a execução completa da suíte.
