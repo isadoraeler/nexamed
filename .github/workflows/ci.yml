@@ -47,3 +47,14 @@ jobs:
           name: relatorios-de-teste
           path: backend/target/surefire-reports/
           retention-days: 7
+
+  imagem-docker:
+    name: Imagem Docker (build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Construir a imagem da API sem publicar
+        run: docker build --tag nexamed-api:ci ./backend
