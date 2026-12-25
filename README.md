@@ -147,6 +147,12 @@ Nunca coloque esses valores no código nem no Git.
 
 Respostas: `201` (criado, com `termoVersao`, `termoHash` e `consentimentoEm` na resposta como prova do aceite), `400` (dados inválidos, consentimento não aceito ou versão/hash do termo inválidos) e `409` (e-mail ou CPF já cadastrado). O aceite também gera o registro de auditoria `CONSENTIMENTO_LGPD_REGISTRADO` na mesma transação do cadastro.
 
+## API em produção
+
+A API está publicada no Render em **https://nexamed-api.onrender.com** (HTTPS). A configuração do serviço, as variáveis de ambiente, os testes de produção e as limitações estão em [`docs/deploy.md`](docs/deploy.md).
+
+> ⚠️ O serviço usa o plano gratuito do Render. A instância hiberna após inatividade (a primeira requisição pode demorar cerca de 50 segundos ou mais) e o banco PostgreSQL gratuito expira em 23/01/2027, sendo excluído se o plano não for atualizado. Use apenas dados fictícios.
+
 ## Testes
 
 Para executar a suíte do backend:
