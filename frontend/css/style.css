@@ -242,3 +242,11 @@ button:disabled:hover { background: var(--cor-principal); }
 .lista-simples { padding-left: 1.2rem; margin: 0.5rem 0 0; }
 .lista-simples li { margin: 0.2rem 0; }
 
+.aviso-api {
+  background: #fff4d6;
+  color: #5c4400;
+  border-bottom: 1px solid #e6c866;
+  padding: 0.6rem 1rem;
+  text-align: center;
+  font-weight: 600;
+}

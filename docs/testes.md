@@ -24,11 +24,12 @@ Testes de front-end (Node.js, executados a partir da pasta `frontend`):
 
 ```powershell
 cd frontend
+node test/api.test.js
 node test/cadastro-lgpd.test.js
 node test/timezone.test.js
 ```
 
-Esses scripts de front-end são executados manualmente e não fazem parte do workflow Maven do backend. Resultados atuais: `cadastro-lgpd.test.js` com 13 verificações aprovadas; `timezone.test.js` com 33 verificações aprovadas (11 verificações em cada um dos fusos UTC, America/New_York e America/Sao_Paulo), incluindo ano de 4 dígitos, ano incompleto no campo de data, virada de dia/ano e offsets.
+Esses scripts de front-end são executados manualmente e não fazem parte do workflow Maven do backend. Resultados atuais: `api.test.js` com 12 verificações aprovadas (configuração local/produção, despertar da API, retry apenas de GET, métodos de escrita sem repetição, 401 e concorrência); `cadastro-lgpd.test.js` com 13 verificações aprovadas; `timezone.test.js` com 33 verificações aprovadas (11 verificações em cada um dos fusos UTC, America/New_York e America/Sao_Paulo), incluindo ano de 4 dígitos, ano incompleto no campo de data, virada de dia/ano e offsets.
 
 ## Tabela de regras de negócio e classes de teste
 
@@ -72,7 +73,7 @@ Limitações confirmadas:
 - **Segurança por perfil e respostas 401/403:** a matriz de autenticação e autorização com MockMvc, H2 em memória e tokens reais foi adicionada em `SegurancaAutenticacaoTest` e `SegurancaAutorizacaoTest`, descrita na seção "Testes de segurança de acesso". Permanecem as limitações indicadas nessa seção.
 - **Concorrência:** há testes de concorrência real com H2 em memória usando threads, `CountDownLatch` e transações separadas para reservas do limitador de login, agendamentos simultâneos do mesmo horário e transições simultâneas de consulta (cancelar/concluir), incluindo cenários determinísticos que seguram o lock de uma transação e verificam o bloqueio da segunda até o commit. Esses testes não substituem uma validação de concorrência contra PostgreSQL nem contra o Compose.
 - **Transações e banco:** os testes de integração usam Spring Boot com banco H2 em memória. Cobrem rollback de consulta e de consentimento quando a auditoria falha, além de bloqueio pessimista e concorrência de transições; não há suíte automatizada contra PostgreSQL (a validação PostgreSQL/Docker é manual, conforme a issue de Docker). Parte dos serviços ainda usa repositórios mockados para regras unitárias.
-- **Front-end:** existem apenas os scripts de teste em Node com DOM e `fetch` simulados para cadastro LGPD e fusos horários (incluindo `validarData`, ano incompleto e virada de dia/ano). Não há testes de interface em navegador real (E2E) nem execução desses scripts no workflow Maven/CI do backend nesta etapa.
+- **Front-end:** existem scripts de teste em Node com DOM, relógio e `fetch` simulados para o cliente da API (configuração, despertar da API, retry apenas de GET, métodos de escrita, 401 e concorrência), cadastro LGPD e fusos horários (incluindo `validarData`, ano incompleto e virada de dia/ano). Não há testes de interface em navegador real (E2E), validação automatizada do workflow do GitHub Pages nem execução desses scripts no workflow Maven/CI do backend nesta etapa.
 
 ## Integração contínua (CI)
 
