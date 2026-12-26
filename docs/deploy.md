@@ -1,6 +1,6 @@
-# Deploy do backend no Render
+# Deploy do backend no Render e do front-end no GitHub Pages
 
-Este documento registra como o backend do NexaMed está publicado no Render, quais variáveis de ambiente são necessárias, como testar a produção e quais limitações existem no plano gratuito.
+Este documento registra como o backend do NexaMed está publicado no Render e como o front-end é preparado para publicação no GitHub Pages, quais variáveis de ambiente são necessárias, como testar a produção e quais limitações existem no plano gratuito.
 
 - **API em produção:** <https://nexamed-api.onrender.com> (HTTPS)
 - **Projeto/ambiente no Render:** `NexaMed` / `Production`
@@ -13,7 +13,7 @@ Este documento registra como o backend do NexaMed está publicado no Render, qua
 
 ## Arquitetura
 
-O front-end não faz parte deste deploy: nesta etapa ele continua sendo executado localmente (Live Server). O backend e o banco estão publicados no Render:
+O backend e o banco estão publicados no Render. O front-end pode ser executado localmente (Live Server) e está preparado para ser publicado como site estático no GitHub Pages (veja [Front-end no GitHub Pages](#front-end-no-github-pages)). O backend no Render é:
 
 ```text
 Front-end / cliente HTTP
@@ -83,7 +83,7 @@ As variáveis não secretas foram cadastradas no dashboard do Render e os três 
 | `JWT_SECRET` | Sim | **Segredo** — definido apenas no Render (mínimo de 32 caracteres) | Assinatura dos tokens JWT |
 | `ADMIN_EMAIL` | Para criar o admin inicial | `admin@nexamed.local` | E-mail do administrador inicial |
 | `ADMIN_SENHA` | Para criar o admin inicial | **Segredo** — definido apenas no Render (8 caracteres a 72 bytes UTF-8) | Senha do administrador inicial |
-| `APP_CORS_ORIGENS` | Não | `http://localhost:5500,http://127.0.0.1:5500` | Origens do front-end liberadas no CORS |
+| `APP_CORS_ORIGENS` | Não | `http://localhost:5500,http://127.0.0.1:5500` (adicionar `https://isadoraeler.github.io` antes de publicar o front-end) | Origens do front-end liberadas no CORS |
 | `SERVER_PORT` | Não | `10000` | Porta HTTP usada pela API no Render e pelo health check |
 | `AUDITORIA_MAXREGISTROS` | Não | Padrão `10000` (não definida no Render) | Total máximo de registros de auditoria mantidos |
 
@@ -160,6 +160,55 @@ Invoke-RestMethod "$api/auditoria" -Headers $headers
 
 Depois de criar a especialidade, reinicie o serviço no Render (ou aguarde o spin-down seguido de uma nova requisição), faça login novamente e confirme que `GET /especialidades` continua retornando `Cardiologia`. Remova os dados fictícios de teste se necessário.
 
+## Front-end no GitHub Pages
+
+O front-end é preparado para ser publicado como site estático no GitHub Pages em <https://isadoraeler.github.io/nexamed/>, sem servidor próprio, usando o workflow `.github/workflows/pages.yml` (`Publicar front-end (GitHub Pages)`).
+
+### Como o workflow publica
+
+- Dispara em `push` na `main` que altere `frontend/**` ou o próprio `.github/workflows/pages.yml`, e também em `workflow_dispatch`.
+- Permissões mínimas no topo (`contents: read`); o job `publicar` recebe `contents: read`, `pages: write` e `id-token: write`.
+- `concurrency` usa o grupo `pages` com `cancel-in-progress: false` para não interromper uma publicação em andamento.
+- Passos: checkout (`actions/checkout@v4`), configuração do Pages (`actions/configure-pages@v5`), upload da pasta `frontend` como artefato (`actions/upload-pages-artifact@v4`) e deploy (`actions/deploy-pages@v4`) no ambiente `github-pages`.
+- O timeout do job é de 10 minutos.
+
+### Configuração do front-end
+
+- `frontend/js/config.js`: em `localhost` ou `127.0.0.1`, usa `http://localhost:8080` com `DORME: false`; fora desses hosts (como em `isadoraeler.github.io`), usa `https://nexamed-api.onrender.com` com `DORME: true`.
+- `frontend/js/api.js`: na produção, falhas de rede e respostas `502`, `503` ou `504` acionam uma única tentativa compartilhada de despertar a API, consultando `GET /termo-lgpd` a cada 4 segundos por até 90 segundos e exibindo um aviso visual com `role="status"` (classe `.aviso-api` em `frontend/css/style.css`).
+- Somente requisições `GET` são repetidas uma vez depois do despertar. `POST`, `PUT`, `PATCH` e `DELETE` nunca são repetidos; se a API acordar depois da falha, a resposta orienta `"A API acabou de acordar. Envie novamente."`.
+- Erros legítimos como `400`, `401`, `403` e `500` não acionam o despertar. O tratamento de `401` continua limpando a sessão e redirecionando para `login.html`, preservando o `Bearer` nas chamadas autenticadas.
+- Todos os HTMLs, scripts e estilos usam caminhos relativos (`css/style.css`, `js/*.js`, `index.html`, `login.html` etc.), compatíveis com o subdiretório `/nexamed/`.
+- `GET /termo-lgpd` é público; ainda assim o despertar depende de o CORS de produção permitir a origem do GitHub Pages.
+
+### Estado da publicação em 26/12/2026
+
+- O workflow foi adicionado na branch `feat/deploy-frontend`; o PR ainda não foi mesclado, portanto o Pages ainda não publicou esta versão e o deploy não foi validado em produção.
+- O GitHub Pages do repositório ainda não está habilitado (`has_pages=false` na API do GitHub em 26/12/2026). Antes de mesclar, habilite em **Settings → Pages → Build and deployment → Source: GitHub Actions**. Sem isso, o job de publicação não conclui o deploy.
+- O CORS de produção foi verificado sem alterar o Render: o preflight com `Origin: https://isadoraeler.github.io` em `OPTIONS /termo-lgpd` retornou `403 Forbidden`; a origem local `http://localhost:5500` retornou `200 OK`. Para o front-end funcionar em produção, adicione `https://isadoraeler.github.io` (origem, sem `/nexamed`) à variável `APP_CORS_ORIGENS` no Render, mantendo as origens locais:
+
+  ```text
+  APP_CORS_ORIGENS=http://localhost:5500,http://127.0.0.1:5500,https://isadoraeler.github.io
+  ```
+
+  Depois de salvar a variável, o Render fará um novo deploy; confirme com um preflight `OPTIONS /termo-lgpd` dessa origem retornando `200 OK` com `access-control-allow-origin: https://isadoraeler.github.io`.
+- Depois de mesclar o PR e configurar Pages e CORS, valide a URL <https://isadoraeler.github.io/nexamed/>, os redirecionamentos para `login.html`/`index.html`, `GET /termo-lgpd` e o despertar da API. Só então atualize o README com a seção de demonstração online.
+- Os dados de demonstração de produção (dois médicos com horários de segunda a sexta, das 08:00 às 12:00 e das 14:00 às 18:00) ainda não foram cadastrados: dependem de credenciais administrativas e devem ser criados manualmente pelo painel/API autenticada, sem versionar senhas.
+
+### Testes locais do front-end
+
+A partir da pasta `frontend`, com Node.js instalado:
+
+```powershell
+node test/api.test.js
+node test/cadastro-lgpd.test.js
+node test/timezone.test.js
+```
+
+- `api.test.js`: 12 verificações do cliente da API (configuração local/produção, GET disponível, recuperação após hibernação, 502/503/504, erros legítimos, métodos de escrita sem repetição, despertar compartilhado em concorrência, 401 e limite de 90 s).
+- `cadastro-lgpd.test.js`: 13 verificações do cadastro e consentimento LGPD.
+- `timezone.test.js`: 33 verificações de fuso horário.
+
 ## Segurança
 
 - Segredos (`DB_SENHA`, `JWT_SECRET`, `ADMIN_SENHA`) existem apenas no ambiente do Render; não são versionados, não aparecem no README nem neste documento e não foram encontrados nos logs verificados.
@@ -177,7 +226,7 @@ Depois de criar a especialidade, reinicie o serviço no Render (ou aguarde o spi
 - **Sem monitoramento dedicado:** não há APM, alertas ou retenção estendida de logs configurados; o monitoramento disponível é o health check `/termo-lgpd`, o status de deploy e os logs do Render.
 - **Verificações autenticadas pendentes:** os testes com login `ADMIN`, criação/listagem de `Cardiologia`, `/auditoria` autenticado e persistência após restart estão descritos na seção acima e ainda precisam ser executados manualmente.
 - **Administrador inicial:** `ADMIN_SENHA` só é usada na criação do primeiro admin; não há funcionalidade de alteração ou recuperação de senha. Uma rotação futura exigirá um procedimento planejado (por exemplo, atualizar o hash no banco ou criar um novo admin).
-- **Front-end fora deste deploy:** o front-end continua local e não foi publicado no Render. Ao publicá-lo, adicione a nova origem em `APP_CORS_ORIGENS`.
+- **Front-end no GitHub Pages:** o workflow está preparado no PR, mas o Pages ainda não está habilitado e o CORS de produção ainda não inclui a origem do GitHub Pages; veja [Front-end no GitHub Pages](#front-end-no-github-pages).
 - **Validação de produção manual:** a suíte automatizada usa H2 em memória; não há testes automatizados contra o PostgreSQL de produção nem contra o Render.
 
 ## Referências
