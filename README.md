@@ -10,6 +10,15 @@
 
 O NexaMed é um sistema web de agendamento de consultas médicas com três perfis de acesso: paciente, médico e administrador. O projeto aplica regras de negócio reais, como horários sem conflito e cancelamento com antecedência mínima, e prioriza segurança: autenticação com JWT, senhas com hash, controle de acesso por perfil, log de auditoria e boas práticas de LGPD.
 
+## Demonstração online
+
+- **Front-end (GitHub Pages):** <https://isadoraeler.github.io/nexamed/>
+- **API (Render):** <https://nexamed-api.onrender.com>
+
+O front-end está publicado e se comunica com a API de produção. Em 26/12/2026 foram validados o carregamento do site, a comunicação com a API, o cadastro e o login de paciente. O agendamento e o cancelamento ainda dependem de especialidades, médicos e horários de demonstração cadastrados por um administrador; enquanto isso, a página de agendamento informa que não há especialidades cadastradas. Veja o estado completo e as limitações em [`docs/deploy.md`](docs/deploy.md#front-end-no-github-pages).
+
+> ⚠️ Use somente dados fictícios. A API usa o plano gratuito do Render e pode hibernar após inatividade; a primeira requisição pode demorar.
+
 ## Tecnologias
 
 - Java 21 + Spring Boot, Spring Security, JWT
@@ -30,7 +39,7 @@ O NexaMed é um sistema web de agendamento de consultas médicas com três perfi
 - [x] Cancelamento com regra de antecedência
 - [x] Log de auditoria
 - [x] Front-end: cadastro, login, agendamento, minhas consultas, agenda do médico e painel do admin
-- [ ] Deploy
+- [x] Publicação do backend no Render e do front-end no GitHub Pages (validação funcional completa e dados de demonstração pendentes)
 
 ## Como rodar
 
@@ -164,7 +173,7 @@ cd backend
 
 No Linux/macOS, use `./mvnw test`. As regras de negócio cobertas, as classes de teste correspondentes e as limitações atuais estão documentadas em [`docs/testes.md`](docs/testes.md).
 
-O GitHub Actions executa a suíte do backend automaticamente a cada Pull Request e a cada push na branch `main`, usando Java 21 (Temurin) e o Maven Wrapper. O workflow `CI` também constrói a imagem Docker da API sem publicá-la, e os relatórios do Surefire ficam disponíveis como artefato quando os testes falham. Os detalhes estão em [`docs/testes.md`](docs/testes.md#integração-contínua-ci).
+O GitHub Actions executa a suíte do backend automaticamente a cada Pull Request e a cada push na branch `main`, usando Java 21 (Temurin) e o Maven Wrapper. O workflow `CI` também constrói a imagem Docker da API sem publicá-la, e os relatórios do Surefire ficam disponíveis como artefato quando os testes falham. O workflow `Publicar front-end (GitHub Pages)` publica a pasta `frontend` a cada push na `main` que altere o front-end ou o próprio workflow, além de permitir execução manual (`workflow_dispatch`). Os detalhes estão em [`docs/testes.md`](docs/testes.md#integração-contínua-ci) e [`docs/deploy.md`](docs/deploy.md#front-end-no-github-pages).
 
 ## Documentação
 
