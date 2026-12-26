@@ -31,6 +31,8 @@ node test/timezone.test.js
 
 Esses scripts de front-end são executados manualmente e não fazem parte do workflow Maven do backend. Resultados atuais: `api.test.js` com 12 verificações aprovadas (configuração local/produção, despertar da API, retry apenas de GET, métodos de escrita sem repetição, 401 e concorrência); `cadastro-lgpd.test.js` com 13 verificações aprovadas; `timezone.test.js` com 33 verificações aprovadas (11 verificações em cada um dos fusos UTC, America/New_York e America/Sao_Paulo), incluindo ano de 4 dígitos, ano incompleto no campo de data, virada de dia/ano e offsets.
 
+Na execução local de 26/12/2026, a suíte do backend teve 346 testes aprovados (0 falhas, 0 erros); os workflows `CI` e `Backend Tests` do PR #80 também concluíram com sucesso. Esses resultados automatizados não substituem a validação manual em produção descrita abaixo.
+
 ## Tabela de regras de negócio e classes de teste
 
 | Área | Regra ou comportamento coberto | Classes de teste |
@@ -68,16 +70,39 @@ Limitações confirmadas:
 - A matriz cobre autorização por perfil (`PACIENTE`, `MEDICO` e `ADMIN`) nas rotas listadas; não é uma matriz exaustiva de isolamento entre usuários do mesmo perfil, como acesso de um paciente aos dados de outro.
 - Não há configuração de execução paralela de testes no projeto; a classe base reutiliza e-mails fixos por execução e a limpeza é sequencial.
 
+## Validação manual em produção (26/12/2026)
+
+A validação foi executada contra o site <https://isadoraeler.github.io/nexamed/> e a API <https://nexamed-api.onrender.com>, com dados fictícios, sem usar credenciais administrativas e sem executar `scripts/preparar-teste.ps1` em produção.
+
+| Funcionalidade ou verificação | Procedimento | Resultado observado |
+|---|---|---|
+| Publicação e CI | Workflow `Publicar front-end (GitHub Pages)` (run `52004702659`) e workflow `CI` na `main` (run `52004702668`) | Ambos concluídos com `success` |
+| Carregamento e assets | `GET` em `/nexamed/`, `/index.html`, `/login.html`, `/css/style.css`, `/js/config.js` e `/js/api.js` | Todos `200 OK`; `config.js` publicado aponta para a API de produção com `DORME: true` |
+| Comunicação front-end ↔ API | Página inicial publicada e botão "Testar conexão" | `API conectada! Termo LGPD, versão 1.0.`; preflight CORS com `Origin: https://isadoraeler.github.io` retornou `200 OK` com `access-control-allow-origin: https://isadoraeler.github.io` |
+| Cadastro de paciente | Preenchimento de `cadastro.html` com paciente fictício e envio | Cadastro concluído e redirecionamento para `login.html?cadastro=ok`; o registro permaneceu persistido |
+| Login e sessão | Login pelo site com o paciente fictício e consulta a `GET /me` | Redirecionamento para `index.html` com saudação de paciente; `GET /me` retornou `200` com perfil `PACIENTE` após recarregar a página |
+| Minhas consultas | Abertura de `consultas.html` autenticado como paciente | Estado vazio exibido: "Você ainda não tem consultas." |
+| Agendamento e cancelamento | Abertura de `agendar.html` e `GET /especialidades` autenticado como paciente | `GET /especialidades` retornou `200` com `[]`; a página exibiu "Ainda não há especialidades cadastradas."; não foi possível validar agendamento nem cancelamento |
+| Despertar após inatividade | Observação durante as validações e cobertura automatizada em `api.test.js` | A API respondeu normalmente durante os testes; não houve espera controlada de spin-down/spin-up no Render, então o ciclo real de hibernação permanece sem validação em produção |
+| Console do navegador | Carregamento do site publicado | Único erro: `404` em `/favicon.ico`, recurso estático ausente que não afeta a aplicação |
+
+Pendências e integridade:
+
+- Não foram cadastrados os dados fictícios de demonstração (dois médicos, especialidades e horários de segunda a sexta, das 08:00 às 12:00 e das 14:00 às 18:00): dependem de autenticação administrativa segura.
+- As verificações autenticadas de produção descritas em [`docs/deploy.md`](deploy.md#verificações-autenticadas-pendentes) (login `ADMIN`, `/me` como `ADMIN`, criar/listar `Cardiologia`, `/auditoria` autenticado e persistência após restart) continuam pendentes.
+- Um paciente fictício criado para a validação de cadastro/login permanece em produção, pois não há endpoint ou procedimento de limpeza autorizado.
+- A validação foi manual/assistida em navegador e via HTTP; não faz parte da suíte automatizada nem do CI.
+
 ## Limitações conhecidas
 
 - **Segurança por perfil e respostas 401/403:** a matriz de autenticação e autorização com MockMvc, H2 em memória e tokens reais foi adicionada em `SegurancaAutenticacaoTest` e `SegurancaAutorizacaoTest`, descrita na seção "Testes de segurança de acesso". Permanecem as limitações indicadas nessa seção.
 - **Concorrência:** há testes de concorrência real com H2 em memória usando threads, `CountDownLatch` e transações separadas para reservas do limitador de login, agendamentos simultâneos do mesmo horário e transições simultâneas de consulta (cancelar/concluir), incluindo cenários determinísticos que seguram o lock de uma transação e verificam o bloqueio da segunda até o commit. Esses testes não substituem uma validação de concorrência contra PostgreSQL nem contra o Compose.
 - **Transações e banco:** os testes de integração usam Spring Boot com banco H2 em memória. Cobrem rollback de consulta e de consentimento quando a auditoria falha, além de bloqueio pessimista e concorrência de transições; não há suíte automatizada contra PostgreSQL (a validação PostgreSQL/Docker é manual, conforme a issue de Docker). Parte dos serviços ainda usa repositórios mockados para regras unitárias.
-- **Front-end:** existem scripts de teste em Node com DOM, relógio e `fetch` simulados para o cliente da API (configuração, despertar da API, retry apenas de GET, métodos de escrita, 401 e concorrência), cadastro LGPD e fusos horários (incluindo `validarData`, ano incompleto e virada de dia/ano). Não há testes de interface em navegador real (E2E), validação automatizada do workflow do GitHub Pages nem execução desses scripts no workflow Maven/CI do backend nesta etapa.
+- **Front-end:** existem scripts de teste em Node com DOM, relógio e `fetch` simulados para o cliente da API (configuração, despertar da API, retry apenas de GET, métodos de escrita, 401 e concorrência), cadastro LGPD e fusos horários (incluindo `validarData`, ano incompleto e virada de dia/ano). A validação de 26/12/2026 em produção foi manual/assistida em navegador e via HTTP, conforme a seção acima. Não há testes de interface em navegador real (E2E) automatizados, validação automatizada do workflow do GitHub Pages nem execução desses scripts no workflow Maven/CI do backend nesta etapa.
 
 ## Integração contínua (CI)
 
-Os workflows ficam em `.github/workflows/`, executam no GitHub Actions e usam `permissions: contents: read` (somente leitura do repositório), sem segredos nem publicação de imagens.
+Os workflows ficam em `.github/workflows/` e executam no GitHub Actions. Os workflows de teste e build usam `permissions: contents: read` (somente leitura do repositório), sem segredos nem publicação de imagens; o workflow de Pages usa permissões específicas para publicar o site estático, descritas abaixo.
 
 ### `ci.yml` (`CI`)
 
@@ -93,9 +118,16 @@ Os workflows ficam em `.github/workflows/`, executam no GitHub Actions e usam `p
 - Job `test`: `ubuntu-latest`, `timeout-minutes: 15`, checkout, Java 21 Temurin com `cache: maven`, `chmod +x mvnw` e `./mvnw -B -ntp test` em `backend`.
 - Em falha, envia `backend/target/surefire-reports/*` como artefato `surefire-reports`, com retenção de 7 dias.
 
+### `pages.yml` (`Publicar front-end (GitHub Pages)`)
+
+- Disparado em `push` na `main` que altere `frontend/**` ou o próprio workflow e em `workflow_dispatch`.
+- Job `publicar`: `permissions` com `contents: read`, `pages: write` e `id-token: write`, ambiente `github-pages`, `timeout-minutes: 10` e `concurrency` do grupo `pages` com `cancel-in-progress: false`.
+- Faz checkout, configura o Pages, envia a pasta `frontend` como artefato e publica com `actions/deploy-pages@v4` na URL do ambiente.
+- Não executa testes; é o workflow de publicação usado após o merge do PR #80 (run `52004702659`, concluído com sucesso em 26/12/2026).
+
 ### Limitações do CI
 
-- O CI não executa os scripts de teste Node.js do front-end.
+- Os workflows de CI não executam os scripts de teste Node.js do front-end; o workflow de Pages apenas publica o site.
 - O job Docker apenas constrói a imagem; não sobe containers, não executa o Compose nem testa contra PostgreSQL real.
 - A suíte de testes continua usando H2 em memória; a validação PostgreSQL/Docker é manual.
 - O cache Maven reduz o tempo de download, mas não substitui a execução completa da suíte.
