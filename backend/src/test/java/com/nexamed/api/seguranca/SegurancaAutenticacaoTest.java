@@ -29,7 +29,9 @@ class SegurancaAutenticacaoTest extends SegurancaTestBase {
             "POST,/consultas",
             "PATCH,/consultas/1/cancelar",
             "PATCH,/consultas/1/concluir",
-            "GET,/auditoria"
+            "GET,/auditoria",
+            "POST,/termo-lgpd/1.0",
+            "GET,/termo-lgpd/1.0/extra"
     })
     void rotasProtegidasExigemToken(String metodo, String caminho) throws Exception {
         chamar(metodo, caminho, null, corpoPara(metodo))
@@ -42,6 +44,31 @@ class SegurancaAutenticacaoTest extends SegurancaTestBase {
     void termoLgpdEPublico() throws Exception {
         assertEquals(200, chamar("GET", "/termo-lgpd", null, null)
                 .andReturn().getResponse().getStatus());
+    }
+
+    @Test
+    void termoLgpdPorVersaoExistenteEPublico() throws Exception {
+        chamar("GET", "/termo-lgpd/1.0", null, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.versao").value("1.0"));
+    }
+
+    @Test
+    void termoLgpdPorVersaoDesconhecidaRetorna404SemToken() throws Exception {
+        chamar("GET", "/termo-lgpd/9.9", null, null)
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void meSemTokenContinuaRetornando401() throws Exception {
+        chamar("GET", "/me", null, null)
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void auditoriaSemTokenContinuaRetornando401() throws Exception {
+        chamar("GET", "/auditoria", null, null)
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
