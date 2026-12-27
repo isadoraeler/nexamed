@@ -47,7 +47,7 @@ public class SecurityConfig {
                     new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/pacientes", "/login").permitAll()
-                .requestMatchers(HttpMethod.GET, "/termo-lgpd").permitAll()
+                .requestMatchers(HttpMethod.GET, "/termo-lgpd", "/termo-lgpd/*").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(
                     new JwtAuthenticationFilter(jwtService, usuarioDetailsService),
