@@ -1,185 +1,239 @@
 # NexaMed 🏥
 
 [![CI](https://github.com/isadoraeler/nexamed/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/isadoraeler/nexamed/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)
 
 **Agendamento de consultas com foco em segurança de dados.**
 
 > ⚠️ Projeto acadêmico e de portfólio. Todos os dados são fictícios.
 
-## Sobre
+**[▶ Ver a demonstração online](https://isadoraeler.github.io/nexamed/)** · [API](https://nexamed-api.onrender.com) · [Documentação da API](docs/api.md) · [Segurança](docs/seguranca.md)
 
-O NexaMed é um sistema web de agendamento de consultas médicas com três perfis de acesso: paciente, médico e administrador. O projeto aplica regras de negócio reais, como horários sem conflito e cancelamento com antecedência mínima, e prioriza segurança: autenticação com JWT, senhas com hash, controle de acesso por perfil, log de auditoria e boas práticas de LGPD.
+O NexaMed é um sistema web de agendamento de consultas médicas com três perfis de acesso (paciente, médico e administrador). Ele aplica regras de negócio reais, como horários sem conflito e cancelamento com antecedência mínima, e trata a segurança como requisito: autenticação com JWT, senhas com hash, controle de acesso por perfil, log de auditoria e boas práticas de LGPD.
 
-## Demonstração online
+> A API roda no plano gratuito do Render: depois de 15 minutos parada, a primeira requisição leva cerca de 1 minuto para "acordar" o serviço (a tela avisa). O banco gratuito também expira 30 dias depois de criado, então a demonstração pode estar fora do ar. Detalhes em [`docs/deploy.md`](docs/deploy.md).
 
-- **Front-end (GitHub Pages):** <https://isadoraeler.github.io/nexamed/>
-- **API (Render):** <https://nexamed-api.onrender.com>
+## Telas
 
-O front-end está publicado e se comunica com a API de produção. Em 26/12/2026 foram validados o carregamento do site, a comunicação com a API, o cadastro e o login de paciente. O agendamento e o cancelamento ainda dependem de especialidades, médicos e horários de demonstração cadastrados por um administrador; enquanto isso, a página de agendamento informa que não há especialidades cadastradas. Veja o estado completo e as limitações em [`docs/deploy.md`](docs/deploy.md#front-end-no-github-pages).
+<table>
+  <tr>
+    <td><b>Login</b><br><img src="docs/img/login.png" alt="Tela de login com campos de e-mail e senha" width="420"></td>
+    <td><b>Cadastro com termo LGPD</b><br><img src="docs/img/cadastro.png" alt="Tela de cadastro de paciente com o termo de consentimento" width="420"></td>
+  </tr>
+  <tr>
+    <td><b>Agendamento</b><br><img src="docs/img/agendar.png" alt="Tela de agendamento com horários livres e prévia da consulta" width="420"></td>
+    <td><b>Minhas consultas</b><br><img src="docs/img/minhas-consultas.png" alt="Lista de consultas do paciente, com próximas e histórico" width="420"></td>
+  </tr>
+  <tr>
+    <td><b>Agenda do médico</b><br><img src="docs/img/agenda-medico.png" alt="Agenda do médico com as consultas dos pacientes" width="420"></td>
+    <td><b>Painel do administrador</b><br><img src="docs/img/painel-admin.png" alt="Painel do administrador com cadastro de especialidades, médicos e horários" width="420"></td>
+  </tr>
+</table>
 
-> ⚠️ Use somente dados fictícios. A API usa o plano gratuito do Render e pode hibernar após inatividade; a primeira requisição pode demorar.
+## O que cada perfil faz
+
+| Perfil | Funcionalidades |
+|---|---|
+| **Paciente** | Cria a conta aceitando o termo LGPD, escolhe especialidade, médico, data e horário livre, agenda, vê as próprias consultas e cancela com pelo menos 24 horas de antecedência |
+| **Médico** | Vê a própria agenda (consultas aguardando conclusão, próximas e histórico) e conclui as consultas depois do horário de início |
+| **Administrador** | Cadastra especialidades, médicos (com usuário e senha inicial) e horários de atendimento; consulta o log de auditoria pela API |
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    N["Navegador"] -->|"carrega a página"| P["GitHub Pages<br/>HTML, CSS e JavaScript"]
+    N -->|"HTTPS + token JWT"| A["API Spring Boot<br/>Render (Docker)"]
+    A -->|"JDBC, rede interna"| B[("PostgreSQL<br/>Render")]
+```
+
+O front-end é estático e fala com a API por HTTPS. Cada requisição à API passa pelas camadas abaixo:
+
+```mermaid
+flowchart TB
+    R["Requisição HTTP"] --> C["CORS<br/>(origens permitidas)"]
+    C --> F["Filtro JWT<br/>(identifica o usuário)"]
+    F --> S["Regras de acesso por perfil<br/>(401 e 403)"]
+    S --> K["Controllers"]
+    K --> V["Services<br/>(regras de negócio)"]
+    V --> Q["Repositories (Spring Data JPA)"]
+    Q --> D[("Banco de dados")]
+    K -.-> L["Auditoria"]
+```
+
+Fluxo de um agendamento:
+
+```mermaid
+sequenceDiagram
+    participant P as Paciente (navegador)
+    participant A as API
+    participant B as Banco
+    P->>A: GET /medicos/{id}/horarios-disponiveis?data=...
+    A->>B: horários do médico e consultas do dia
+    A-->>P: horários livres
+    P->>A: POST /consultas (token no cabeçalho)
+    A->>B: bloqueia o médico e o paciente e confere conflitos
+    A-->>P: 201 (ou 409 se alguém pegou o horário antes)
+```
+
+## Regras de negócio
+
+| Área | Regra |
+|---|---|
+| Cadastro | O aceite do termo LGPD é obrigatório; e-mail e CPF são únicos; a senha é salva apenas como hash |
+| Horários de atendimento | O início deve ser anterior ao fim; horários do mesmo médico no mesmo dia não podem se sobrepor (horários que apenas encostam são permitidos) |
+| Agendamento | Só pacientes agendam; o horário deve ser futuro, estar dentro do atendimento do médico e na grade de horários; a duração vem da especialidade |
+| Conflitos | O médico não pode ter duas consultas sobrepostas, e o paciente também não (mesmo com médicos diferentes) |
+| Cancelamento | Só o paciente dono, com no mínimo 24 horas de antecedência, e só de consultas agendadas; o horário volta a ficar livre |
+| Conclusão | Só o médico dono, depois do horário de início, e só de consultas agendadas |
+| Privacidade | Cada pessoa vê apenas as próprias consultas; o médico vê o nome do paciente, nunca o CPF |
+
+## Segurança em resumo
+
+- Senhas com **BCrypt**; login com **JWT** (expira em 60 minutos); mensagem **genérica** para e-mail ou senha inválidos
+- **Controle de acesso por perfil** (401 e 403), coberto por testes automatizados
+- **CPF mascarado** nas respostas e **nenhuma senha, token ou CPF** nos logs
+- **Log de auditoria** (login, agendamento, cancelamento e conclusão), sem dados sensíveis
+- Segredos apenas em **variáveis de ambiente**; CORS com lista fechada de origens
+- Limite de tentativas de login por IP e e-mail
+- Registro do aceite do termo LGPD, com a versão aceita
+- Contêiner da API sem privilégios de root; banco **não exposto** fora da rede interna
+- Dependabot, varredura de segredos e CI a cada Pull Request
 
 ## Tecnologias
 
-- Java 21 + Spring Boot, Spring Security, JWT
-- PostgreSQL (H2 em desenvolvimento)
-- HTML, CSS e JavaScript
-- JUnit 5 + Mockito
-- Docker + GitHub Actions
-
-## Funcionalidades (MVP)
-
-- [x] Cadastro de paciente com senha em hash (BCrypt), validação e aceite LGPD
-- [x] CPF mascarado nas respostas da API
-- [x] Login com JWT
-- [x] Controle de acesso por perfil (paciente, médico e admin)
-- [x] Cadastro de especialidades e médicos pelo admin
-- [x] Horários de atendimento e horários disponíveis
-- [x] Agendamento sem conflito de horários
-- [x] Cancelamento com regra de antecedência
-- [x] Log de auditoria
-- [x] Front-end: cadastro, login, agendamento, minhas consultas, agenda do médico e painel do admin
-- [x] Publicação do backend no Render e do front-end no GitHub Pages (validação funcional completa e dados de demonstração pendentes)
+| Camada | Tecnologias |
+|---|---|
+| Backend | Java 21, Spring Boot, Spring Security, Spring Data JPA, Bean Validation |
+| Banco | PostgreSQL (produção e Docker) e H2 em memória (desenvolvimento e testes) |
+| Front-end | HTML, CSS e JavaScript puro |
+| Testes | JUnit 5, Mockito, MockMvc |
+| Infraestrutura | Docker e docker-compose, GitHub Actions (CI e publicação), GitHub Pages, Render |
 
 ## Como rodar
 
-### Backend
+### API (desenvolvimento, com H2 em memória)
+Requisitos: Java 21 ou superior. Defina as variáveis de ambiente na mesma janela em que vai rodar a API.
 
-Requisitos: Java 21 ou superior.
-
+**PowerShell**
+```powershell
+cd backend
+$env:JWT_SECRET = -join ((48..57)+(65..90)+(97..122) | Get-Random -Count 48 | ForEach-Object {[char]$_})
+$env:ADMIN_EMAIL = "admin@nexamed.local"
+$env:ADMIN_SENHA = "<uma senha de 8 a 72 caracteres>"
+.\mvnw.cmd spring-boot:run
+```
+**Linux e macOS**
 ```bash
 cd backend
+export JWT_SECRET="$(openssl rand -hex 24)"
+export ADMIN_EMAIL="admin@nexamed.local"
+export ADMIN_SENHA="<uma senha de 8 a 72 caracteres>"
 ./mvnw spring-boot:run
 ```
-
-No Windows, use `.\mvnw.cmd spring-boot:run`. A API sobe em `http://localhost:8080` com banco H2 em memória (os dados somem ao reiniciar).
-
-Para testar a API localmente com dados fictícios, em outro terminal e com `ADMIN_EMAIL` e `ADMIN_SENHA` iguais aos da API:
-
-```powershell
-. .\scripts\preparar-teste.ps1
-```
-
-O script cria pacientes, médicos, horários e faz os logins. A documentação completa das rotas está em [`docs/api.md`](docs/api.md).
-
-### Front-end
-
-Instale a extensão **Live Server** no VS Code.
-
-1. Abra a pasta `frontend` no VS Code.
-2. Clique com o botão direito em `frontend/index.html`.
-3. Selecione **Open with Live Server**.
-4. O navegador abrirá o front-end, normalmente em `http://127.0.0.1:5500/frontend/index.html`.
-
-O backend precisa estar em execução em `http://localhost:8080` para que o front-end consiga se comunicar com a API.
-
-**Páginas disponíveis:**
-
-- `index.html` (início, com saudação e logout)
-- `login.html` (entrar)
-- `cadastro.html` (criar conta de paciente, com o termo LGPD carregado da API)
-- `agendar.html` (escolha de especialidade, médico, data e horário livre, com confirmação do agendamento; somente para pacientes)
-- `consultas.html` (consultas do paciente, separadas em próximas e histórico, com cancelamento)
-- `agenda.html` (agenda do médico: consultas aguardando conclusão, próximas e histórico, com o botão para concluir)
-- `admin.html` (painel do administrador: cadastro de especialidades, médicos e horários de atendimento)
-
-### Rodando tudo com Docker (API + PostgreSQL)
-
-Requisitos: Docker Desktop em execução.
-
-1. Copie o arquivo de exemplo e preencha os valores vazios (senha do banco, `JWT_SECRET` e senha do admin):
-
-```powershell
-Copy-Item .env.example .env
-```
-
-2. Suba a API e o banco:
-
-```powershell
-docker compose up --build -d
-```
-
-A API fica em `http://localhost:8080`, e o PostgreSQL **não** é exposto fora da rede interna do Docker. Os dados ficam em um volume e sobrevivem aos reinícios.
-
-| Comando | O que faz |
-|---|---|
-| `docker compose logs api` | Mostra o log da API |
-| `docker compose down` | Para tudo, **mantendo** os dados |
-| `docker compose down -v` | Para tudo e **apaga** os dados |
-
-O arquivo `.env` contém segredos e **nunca** deve ser enviado ao Git (já está no `.gitignore`).
+A API sobe em `http://localhost:8080`. Os dados ficam em memória e somem ao reiniciar.
 
 ### Variáveis de ambiente
 
 | Variável | Obrigatória | Para quê |
 |---|---|---|
 | `JWT_SECRET` | Sim | Chave de assinatura dos tokens (mínimo de 32 caracteres) |
-| `POSTGRES_DB` | Sim, no Docker | Nome do banco criado no PostgreSQL (definido em `.env.example`) |
-| `POSTGRES_USER` | Sim, no Docker | Usuário do PostgreSQL (definido em `.env.example`) |
-| `POSTGRES_PASSWORD` | Sim, no Docker | Senha do banco PostgreSQL do `docker-compose` |
 | `ADMIN_EMAIL` | Não | E-mail do administrador inicial |
 | `ADMIN_SENHA` | Não | Senha do administrador inicial (mínimo de 8 caracteres e no máximo 72 bytes em UTF-8) |
-| `APP_CORS_ORIGENS` | Não | Origens do front-end permitidas pelo CORS, separadas por vírgula (padrão: `http://localhost:5500` e `http://127.0.0.1:5500`) |
+| `APP_CORS_ORIGENS` | Não | Origens do front-end permitidas, separadas por vírgula (padrão: `http://localhost:5500` e `http://127.0.0.1:5500`) |
+| `POSTGRES_DB` | Sim, no Docker | Nome do banco criado no PostgreSQL (definido em `.env.example`) |
+| `POSTGRES_USER` | Sim, no Docker | Usuário do PostgreSQL (definido em `.env.example`) |
+| `POSTGRES_PASSWORD` | Sim, no Docker | Senha do banco do `docker-compose` |
 | `AUDITORIA_MAXREGISTROS` | Não | Total máximo de registros de auditoria mantidos (padrão: `10000`); ao ultrapassar, os mais antigos são removidos |
 
-No Docker, o `docker-compose.yml` monta automaticamente `SPRING_PROFILES_ACTIVE=postgres` e as variáveis `DB_URL`, `DB_USUARIO` e `DB_SENHA` a partir de `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. O arquivo `.env.example` lista todas as variáveis usadas na execução local.
+### Front-end
+Com a API rodando, em outro terminal:
+```bash
+cd frontend
+python -m http.server 5500
+```
+Abra `http://localhost:5500`. No VS Code, também funciona com a extensão **Live Server**. O front-end usa a API local quando aberto em `localhost` e a API de produção quando aberto no GitHub Pages (`frontend/js/config.js`).
 
-No PowerShell, defina-as na mesma janela em que vai rodar a API:
-
+### Dados de teste (somente ambiente local)
+Com a API rodando e `ADMIN_EMAIL` e `ADMIN_SENHA` definidos, em outro terminal:
 ```powershell
-$env:JWT_SECRET = "<um valor aleatório com 32 caracteres ou mais>"
-$env:ADMIN_EMAIL = "<e-mail do admin>"
-$env:ADMIN_SENHA = "<senha do admin>"
+. .\scripts\preparar-teste.ps1
 ```
 
-Nunca coloque esses valores no código nem no Git.
+| Perfil | E-mail | Senha |
+|---|---|---|
+| Paciente | `ana@teste.com`, `bruno@teste.com` | `Senha1234` |
+| Médico | `carlos@nexamed.local`, `marta@nexamed.local` | `Medico1234` |
+| Administrador | o definido em `ADMIN_EMAIL` | o definido em `ADMIN_SENHA` |
 
-### Exemplo: cadastro de paciente
+Essas senhas são públicas e valem **só para testes locais**. Em produção não há credenciais publicadas.
 
-`POST /pacientes`
-
-```json
-{
-  "nome": "Ana Teste",
-  "email": "ana@teste.com",
-  "senha": "Senha1234",
-  "cpf": "98765432100",
-  "telefone": "27999990000",
-  "dataNascimento": "1998-03-10",
-  "consentimentoLgpd": true,
-  "termoVersao": "1.0",
-  "termoHash": "c9e04ffe4c615e6ae40827792aa69ec9b647a0040dddd4912608ab70e93b6dea"
-}
-```
-
-`consentimentoLgpd`, `termoVersao` e `termoHash` são obrigatórios. A versão e o hash oficiais devem ser obtidos em `GET /termo-lgpd` e enviados exatamente como retornados (o exemplo usa a versão vigente `1.0`).
-
-Respostas: `201` (criado, com `termoVersao`, `termoHash` e `consentimentoEm` na resposta como prova do aceite), `400` (dados inválidos, consentimento não aceito ou versão/hash do termo inválidos) e `409` (e-mail ou CPF já cadastrado). O aceite também gera o registro de auditoria `CONSENTIMENTO_LGPD_REGISTRADO` na mesma transação do cadastro.
-
-## API em produção
-
-A API está publicada no Render em **https://nexamed-api.onrender.com** (HTTPS). A configuração do serviço, as variáveis de ambiente, os testes de produção e as limitações estão em [`docs/deploy.md`](docs/deploy.md).
-
-> ⚠️ O serviço usa o plano gratuito do Render. A instância hiberna após inatividade (a primeira requisição pode demorar cerca de 50 segundos ou mais) e o banco PostgreSQL gratuito expira em 23/01/2027, sendo excluído se o plano não for atualizado. Use apenas dados fictícios.
-
-## Testes
-
-Para executar a suíte do backend:
-
+### Docker (API + PostgreSQL)
+Requisitos: Docker Desktop em execução.
 ```powershell
+Copy-Item .env.example .env   # preencha os valores vazios do .env
+docker compose up --build -d
+```
+A API fica em `http://localhost:8080`, o banco **não** é exposto fora do Docker e os dados ficam em um volume.
+
+| Comando | O que faz |
+|---|---|
+| `docker compose logs api` | Mostra o log da API |
+| `docker compose down` | Para tudo, mantendo os dados |
+| `docker compose down -v` | Para tudo e apaga os dados |
+
+O arquivo `.env` contém segredos e nunca vai para o Git (está no `.gitignore`).
+
+## Testes e integração contínua
+
+```bash
 cd backend
-.\mvnw.cmd test
+./mvnw test
 ```
-
-No Linux/macOS, use `./mvnw test`. As regras de negócio cobertas, as classes de teste correspondentes e as limitações atuais estão documentadas em [`docs/testes.md`](docs/testes.md).
-
-O GitHub Actions executa a suíte do backend automaticamente a cada Pull Request e a cada push na branch `main`, usando Java 21 (Temurin) e o Maven Wrapper. O workflow `CI` também constrói a imagem Docker da API sem publicá-la, e os relatórios do Surefire ficam disponíveis como artefato quando os testes falham. O workflow `Publicar front-end (GitHub Pages)` publica a pasta `frontend` a cada push na `main` que altere o front-end ou o próprio workflow, além de permitir execução manual (`workflow_dispatch`). Os detalhes estão em [`docs/testes.md`](docs/testes.md#integração-contínua-ci) e [`docs/deploy.md`](docs/deploy.md#front-end-no-github-pages).
+Os testes cobrem as regras de negócio, a segurança de acesso (401 e 403) e a configuração de CORS. A cada Pull Request e a cada push na `main`, o GitHub Actions executa a suíte (Java 21). O que está testado, e o que não está, é descrito em [`docs/testes.md`](docs/testes.md).
 
 ## Documentação
 
-- Desenho da API: [`docs/api.md`](docs/api.md)
-- Segurança: em construção (`docs/seguranca.md`)
+| Documento | Conteúdo |
+|---|---|
+| [`docs/api.md`](docs/api.md) | Todas as rotas, perfis, status e formato dos erros |
+| [`docs/seguranca.md`](docs/seguranca.md) | Checklist do OWASP Top 10, LGPD, limitações e modelo de ameaças |
+| [`docs/testes.md`](docs/testes.md) | Regras de negócio cobertas pelos testes e limitações |
+| [`docs/deploy.md`](docs/deploy.md) | Deploy no Render e no GitHub Pages |
 
-## Status
+## Estrutura do projeto
 
-🚧 Em desenvolvimento até 31/12/2026
+```
+nexamed/
+├── backend/            API Spring Boot (código, testes e Dockerfile)
+├── frontend/           Páginas HTML, CSS e JavaScript
+├── docs/               Documentação e imagens
+├── scripts/            Scripts de apoio (dados de teste locais)
+├── .github/            CI, publicação do front-end e Dependabot
+└── docker-compose.yml  API + PostgreSQL
+```
+
+## O que cada disciplina aplicou no projeto
+
+| Disciplina | No NexaMed |
+|---|---|
+| Programação Orientada a Objetos II | Camadas, regras de negócio nos serviços e nas entidades, tratamento padronizado de erros |
+| Programação Avançada para Web | API REST, front-end em JavaScript puro, CORS, sessão no navegador |
+| Teste de Software | Testes unitários com Mockito, testes de integração e de segurança com MockMvc |
+| Cloud Computing | Docker, docker-compose, GitHub Actions, deploy no Render e no GitHub Pages |
+| Cybersecurity | JWT, BCrypt, controle de acesso, auditoria, LGPD, OWASP Top 10 |
+| Laboratório de Engenharia de Software | Issues, quadro Kanban, branches, Pull Requests e documentação |
+
+## Limitações e próximos passos
+
+- Não há troca nem recuperação de senha, verificação de e-mail ou autenticação em dois fatores
+- O token JWT não pode ser revogado antes de expirar e fica no `sessionStorage` do navegador
+- Pedidos de eliminação de dados (LGPD) ainda não são automatizados
+- Não há monitoramento nem alertas; o esquema do banco é criado com `ddl-auto=update` (um sistema real usaria migrações versionadas, como Flyway)
+- O front-end é testado manualmente, sem testes automatizados de interface
+- Veja a lista completa em [`docs/seguranca.md`](docs/seguranca.md)
+
+## Licença
+
+Distribuído sob a licença MIT. Veja o arquivo [`LICENSE`](LICENSE).
