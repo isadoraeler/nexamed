@@ -8,7 +8,7 @@ Este documento registra como o backend do NexaMed está publicado no Render e co
 - **Web Service:** `nexamed-api` (`srv-dcmsfol6e07s73duee0g`), instância `Free`, região Virginia (US East)
 - **Banco:** PostgreSQL gerenciado `nexamed-db` (`dpg-dcmpobrtqb8s73anpufg-a`), PostgreSQL 18.7, instância `Free`, região Virginia (US East)
 - **Repositório/branch:** `isadoraeler/nexamed`, branch `main`
-- **Último deploy de código verificado no backend:** commit `f6ac71e`, status `Live` (24/12/2026, 22:39:30 no horário de Brasília)
+- **Último deploy de código verificado no backend:** commit `07acdc0` (PR #82), status `Live` no painel do Render em 30/12/2026, com 6 deploys registrados; commits posteriores até `74ccb8a` são de documentação e não geraram novo deploy no painel até a verificação
 - **Publicação do front-end:** PR #80 mesclado em `edc0e0f`; workflow `Publicar front-end (GitHub Pages)` concluído com sucesso em 26/12/2026 (run `52004702659`)
 
 > ⚠️ Projeto acadêmico e de portfólio. Use somente dados fictícios. O plano gratuito do Render hiberna a instância após inatividade e o banco PostgreSQL gratuito expira em 23/01/2027. Veja [Limitações e pendências](#limitações-e-pendências).
@@ -64,10 +64,10 @@ O Render está conectado ao repositório público `https://github.com/isadoraele
 | Nome | `nexamed-db` |
 | Service ID | `dpg-dcmpobrtqb8s73anpufg-a` |
 | Engine / versão | PostgreSQL 18.7 |
-| Plano | `Free` (1 GB de armazenamento, sem autoscaling; 4,94% usado na verificação) |
+| Plano | `Free` (1 GB de armazenamento, sem autoscaling; 4,96% usado na verificação de 30/12/2026) |
 | Região | Virginia (US East) |
-| Status verificado | `Available` |
-| Expiração informada no painel | 23/01/2027 (o banco é excluído se não houver upgrade) |
+| Status verificado | `Available` em 30/12/2026 |
+| Expiração informada no painel | 23/01/2027 (o banco é excluído se não houver upgrade; data relida no painel em 30/12/2026) |
 | Acesso externo | bloqueado; sem regra de liberação `0.0.0.0/0` |
 
 No painel do banco, a seção **Networking** informa que **0 faixas de IP estão liberadas** para tráfego externo, que a URL externa e o comando `psql` externo não estão disponíveis e que todo o tráfego de internet está bloqueado. A lista **PostgreSQL Inbound IP Rules** está vazia; não há regra de liberação para `0.0.0.0/0`. As entradas `0.0.0.0/0` exibidas em "Affected by: Workspace / Environment" fazem parte das regras de bloqueio herdadas do workspace/ambiente (por isso o painel indica 0 faixas liberadas), não de liberação. A API acessa o banco pela rede interna do Render.
@@ -143,21 +143,51 @@ Verificações realizadas em 24/12/2026 (horário de Brasília) contra `https://
 | Console do navegador | Carregamento do site publicado | Único erro: `404` para `/favicon.ico` (recurso estático ausente, sem impacto na aplicação) |
 | Hibernação do Render | Tentativa de validar o despertar durante as verificações | A API respondeu normalmente durante os testes; não houve espera controlada de spin-down/spin-up em produção. O despertar está coberto por `frontend/test/api.test.js`, mas o ciclo real de hibernação permanece pendente de validação |
 
+### Dados de demonstração e validações autenticadas em 26/12/2026
+
+Os dados fictícios de demonstração foram cadastrados em produção em 26/12/2026:
+
+- Especialidades: `Cardiologia` (id 1, 30 minutos) e `Pediatria` (id 2, 30 minutos).
+- Médicos: `Dra. Ana Fictícia` (id 1, CRM 123456/ES, Cardiologia) e `Dr. Bruno Fictício` (id 2, CRM 234567/ES, Pediatria).
+- Horários: 20 faixas, sendo 10 por médico, de segunda a sexta-feira, das 08:00 às 12:00 e das 14:00 às 18:00.
+
+Validações registradas nessa data:
+
+- Login administrativo, `GET /me` como `ADMIN` e carregamento do painel administrativo: concluídos.
+- Login dos dois médicos fictícios e carregamento da agenda de cada um: concluídos.
+- Cadastro de paciente fictício no site publicado e login com `GET /me` retornando `PACIENTE`: concluídos.
+- Agendamento e cancelamento de consulta em janeiro de 2027: não concluídos; as credenciais do paciente fictício não foram armazenadas e não há registro de consulta criada nesse teste.
+
 Observações de integridade:
 
 - Um paciente fictício de validação foi criado em produção em 26/12/2026 e permanece cadastrado. Não foi removido porque não há endpoint de exclusão de paciente nem procedimento de limpeza autorizado para produção.
 - Nenhuma senha, token ou outro segredo foi registrado neste documento ou nos commits.
 - Não foram alterados dados reais nem executado `scripts/preparar-teste.ps1` em produção.
 
+### Verificação pública e somente leitura em 30/12/2026
+
+| Verificação | Procedimento | Resultado observado |
+|---|---|---|
+| Site e assets no GitHub Pages | `GET` em `/nexamed/`, `/index.html`, `/login.html`, `/cadastro.html`, `/css/style.css`, `/js/config.js` e `/js/api.js` | Todos `200 OK`; `config.js` usa `https://nexamed-api.onrender.com` fora de localhost e `DORME: true` |
+| Conexão do front-end com a API | Página inicial publicada e botão "Testar conexão" em navegador | `API conectada! Termo LGPD, versão 1.0.` |
+| API pública e cabeçalhos | `GET /termo-lgpd` com `Origin: https://isadoraeler.github.io` | `200 OK`, versão `1.0`, hash SHA-256 com 64 caracteres, CORS `https://isadoraeler.github.io`, HSTS e `X-Content-Type-Options: nosniff` |
+| Rotas protegidas sem token | `GET /especialidades`, `/medicos`, `/medicos/1/horarios`, `/me`, `/consultas` e `/auditoria?acao=LOGIN_FALHA` | Todas `401 Unauthorized` |
+| Disponibilidade sem token | `GET /medicos/1/horarios-disponiveis?data=...` e `/medicos/2/horarios-disponiveis?data=...` para `2027-01-04`, `2027-01-05` e `2027-01-29` | Todas `401 Unauthorized` |
+| CORS | Preflight `OPTIONS /termo-lgpd` com origem permitida e com origem desconhecida | Origem permitida `200 OK` com `access-control-allow-origin: https://isadoraeler.github.io` e métodos `GET,POST,PUT,PATCH,OPTIONS`; origem desconhecida `403 Forbidden` |
+| Páginas protegidas no navegador | Acesso direto a `admin.html`, `agenda.html`, `agendar.html` e `consultas.html` sem sessão | Redirecionamento para `login.html`; `cadastro.html` carregou normalmente |
+| Console do navegador | Carregamento do site publicado | Único erro: `404` para `/favicon.ico`, recurso estático ausente sem impacto na aplicação |
+| Logs do Render | Serviço `nexamed-api`, janela `Last 7 days`, pesquisa por `ERROR`, `WARN`, `Exception`, `eyJ`, `Bearer`, `senha`, `password`, `secret`, `token`, `CPF`, `@`, `login`, `paciente`, `admin`, `auditoria`, `jdbc`, falhas de conexão, timeout e exceções SQL | Nenhuma correspondência; entradas visíveis de inicialização normais (`INFO`, PostgreSQL 18.7), sem segredos ou dados pessoais |
+| Painel do Render | Serviço `nexamed-api` e banco `nexamed-db` | Serviço `Live`, último deploy bem-sucedido `07acdc0` (PR #82), 6 deploys; banco PostgreSQL 18.7 `Available`, 4,96% de 1 GB usado, expiração em 23/01/2027 |
+| Auditoria autenticada | `GET /auditoria?acao=LOGIN_FALHA` com conta administrativa | Não executada em 30/12/2026 porque as senhas das contas de teste não estavam disponíveis no ambiente seguro e não houve nova entrada de credenciais; sem token a rota retornou `401` |
+
 ### Verificações autenticadas pendentes
 
-Os testes abaixo dependem de login bem-sucedido como `ADMIN` ou de um token administrativo válido. Como a senha do administrador foi definida apenas no Render e não foi compartilhada com o agente, esses testes **não foram executados** e ficam como verificação manual:
+As verificações abaixo dependem de login com contas de teste existentes (`ADMIN`, médico ou paciente). Em 30/12/2026 as senhas não estavam disponíveis no ambiente e não foram inseridas; portanto, esses itens **não foram repetidos** nessa data e ficam como verificação manual:
 
-- Login de administrador bem-sucedido e `GET /me` retornando perfil `ADMIN`.
-- Criar e listar a especialidade `Cardiologia` autenticado como administrador.
-- `GET /auditoria` autenticado como administrador.
-- Persistência dos dados (especialidade e demais registros de teste) após reiniciar o serviço no Render.
-- Validar agendamento e cancelamento no site publicado, após cadastrar especialidades, médicos e horários de demonstração com autenticação administrativa.
+- `GET /auditoria?acao=LOGIN_FALHA` autenticado como administrador e conferência das tentativas de login registradas.
+- Agendamento de uma consulta em janeiro de 2027 e cancelamento da consulta criada, com confirmação de histórico `Cancelada` e ausência de dados de teste indevidos.
+- Persistência dos dados de demonstração após reinício controlado do serviço no Render.
+- Ciclo real de spin-down/spin-up (hibernação) do serviço gratuito.
 
 Roteiro manual sugerido (execute em um terminal local; a senha é digitada interativamente e não fica salva em arquivo):
 
@@ -174,16 +204,14 @@ $headers = @{ Authorization = "Bearer $($login.token)" }
 # /me deve retornar perfil ADMIN
 Invoke-RestMethod "$api/me" -Headers $headers
 
-# cria e lista a especialidade Cardiologia
-$especialidade = @{ nome = "Cardiologia"; duracaoMinutos = 30 } | ConvertTo-Json
-Invoke-RestMethod -Method Post "$api/especialidades" -Headers $headers -ContentType 'application/json' -Body $especialidade
+# lista as especialidades já cadastradas (Cardiologia e Pediatria)
 Invoke-RestMethod "$api/especialidades" -Headers $headers
 
-# lista a auditoria
-Invoke-RestMethod "$api/auditoria" -Headers $headers
+# lista a auditoria e filtra falhas de login
+Invoke-RestMethod "$api/auditoria?acao=LOGIN_FALHA" -Headers $headers
 ```
 
-Depois de criar a especialidade, reinicie o serviço no Render (ou aguarde o spin-down seguido de uma nova requisição), faça login novamente e confirme que `GET /especialidades` continua retornando `Cardiologia`. Remova os dados fictícios de teste se necessário.
+Para validar agendamento e cancelamento, entre no site publicado com uma conta de paciente fictícia existente, escolha um horário disponível em janeiro de 2027 e depois cancele a consulta criada, confirmando o status `Cancelada`. Não crie usuários reais nem altere dados de terceiros.
 
 ## Front-end no GitHub Pages
 
@@ -217,11 +245,11 @@ O front-end está publicado como site estático no GitHub Pages em <https://isad
 - **Publicado e acessível:** sim. O site <https://isadoraeler.github.io/nexamed/> e os arquivos `index.html`, `login.html`, `css/style.css`, `js/config.js` e `js/api.js` responderam `200 OK`.
 - **Front-end ↔ API:** validado. O botão "Testar conexão" retornou `API conectada! Termo LGPD, versão 1.0.` e o CORS de produção aprovou a origem do Pages.
 - **Cadastro e login:** validados no site publicado com um paciente fictício, incluindo redirecionamentos para `login.html?cadastro=ok` e `index.html` e `GET /me` retornando `PACIENTE` após recarregar a página. O paciente fictício de validação permanece cadastrado, pois não há endpoint/procedimento de exclusão autorizado.
-- **Agendamento e cancelamento:** não validados em produção. `GET /especialidades` retornou `[]` e a página `agendar.html` exibiu "Ainda não há especialidades cadastradas."; faltam especialidades, médicos e horários cadastrados por um administrador. O estado vazio de `consultas.html` foi validado.
-- **Dados de demonstração:** não cadastrados. Os dois médicos fictícios e seus horários (segunda a sexta, das 08:00 às 12:00 e das 14:00 às 18:00) dependem de autenticação administrativa segura e devem ser criados manualmente pelo painel/API autenticada, sem versionar senhas e sem usar `preparar-teste.ps1` em produção.
-- **Verificações administrativas:** login `ADMIN`, `/me` como `ADMIN`, criação/listagem de `Cardiologia`, `/auditoria` autenticado e persistência após restart continuam pendentes, conforme a seção de verificações autenticadas pendentes.
+- **Agendamento e cancelamento:** não concluídos em 26/12/2026. Na primeira verificação, `GET /especialidades` retornou `[]` e `agendar.html` exibiu "Ainda não há especialidades cadastradas."; depois foram cadastrados os dados fictícios de demonstração descritos acima, mas não há registro de consulta de teste criada ou cancelada. O estado vazio de `consultas.html` foi validado.
+- **Dados de demonstração:** cadastrados em 26/12/2026 — `Cardiologia` e `Pediatria`, `Dra. Ana Fictícia` e `Dr. Bruno Fictício`, com 20 faixas de horário no total (10 por médico, segunda a sexta, 08:00–12:00 e 14:00–18:00). Nenhuma senha de médico ou administrador foi versionada e `preparar-teste.ps1` não foi executado em produção.
+- **Verificações administrativas:** login `ADMIN`, `/me` como `ADMIN` e painel administrativo foram validados em 26/12/2026; login e agenda dos dois médicos fictícios também. A consulta autenticada a `/auditoria?acao=LOGIN_FALHA` e a persistência após reinício controlado permanecem pendentes, conforme a seção de verificações autenticadas pendentes.
 - **Hibernação do Render:** o despertar da API está implementado e coberto por testes automatizados, mas não houve espera controlada de spin-down/spin-up para validar o ciclo completo em produção.
-- **Issue #20:** permanece aberta até a conclusão das verificações pendentes e dos dados de demonstração.
+- **Issue #20:** permanece aberta com as pendências restantes de auditoria autenticada, agendamento/cancelamento, persistência após reinício controlado e hibernação.
 
 ### Testes locais do front-end
 
@@ -249,12 +277,12 @@ node test/timezone.test.js
 ## Limitações e pendências
 
 - **Plano gratuito do Web Service:** a instância hiberna após inatividade; a primeira requisição depois do spin-down pode demorar cerca de 50 segundos ou mais. Os recursos são limitados (0,1 CPU e 512 MB). Nenhum upgrade foi contratado. O despertar implementado no front-end foi coberto por testes automatizados, mas o ciclo real de spin-down/spin-up não foi validado de forma controlada em produção.
-- **Expiração do PostgreSQL gratuito:** o painel do Render informa expiração em **23/01/2027**; o banco será excluído se não houver upgrade para plano pago. Não há rotina de backup configurada. O ambiente serve apenas para demonstração acadêmica com dados fictícios.
+- **Expiração do PostgreSQL gratuito:** o painel do Render confirmou em 30/12/2026 expiração em **23/01/2027**, status `Available` e 4,96% de 1 GB usado; o banco será excluído se não houver upgrade para plano pago. Não há rotina de backup configurada. O ambiente serve apenas para demonstração acadêmica com dados fictícios.
 - **Schema sem migrações versionadas:** o perfil `postgres` usa `spring.jpa.hibernate.ddl-auto=update`. Ainda não há Flyway ou Liquibase; alterações futuras de modelo exigem cuidado e recomenda-se adotar migrações antes de evoluir o sistema.
 - **Sem monitoramento dedicado:** não há APM, alertas ou retenção estendida de logs configurados; o monitoramento disponível é o health check `/termo-lgpd`, o status de deploy e os logs do Render.
-- **Verificações autenticadas pendentes:** os testes com login `ADMIN`, criação/listagem de `Cardiologia`, `/auditoria` autenticado e persistência após restart estão descritos na seção acima e ainda precisam ser executados manualmente.
+- **Verificações autenticadas pendentes:** `GET /auditoria?acao=LOGIN_FALHA` autenticado, agendamento/cancelamento com conta de paciente fictícia existente, persistência após reinício controlado e ciclo real de hibernação estão descritos na seção acima e ainda precisam ser executados manualmente; as senhas das contas de teste não estão armazenadas no repositório nem no ambiente do agente.
 - **Administrador inicial:** `ADMIN_SENHA` só é usada na criação do primeiro admin; não há funcionalidade de alteração ou recuperação de senha. Uma rotação futura exigirá um procedimento planejado (por exemplo, atualizar o hash no banco ou criar um novo admin).
-- **Front-end no GitHub Pages:** o site está publicado e acessível, mas a validação funcional completa (agendamento, cancelamento, agenda médica e painel administrativo) e os dados de demonstração dependem de autenticação administrativa; veja [Front-end no GitHub Pages](#front-end-no-github-pages).
+- **Front-end no GitHub Pages:** o site está publicado e acessível; conexão com a API, cadastro/login de paciente fictício, login/painel administrativo e login/agenda dos médicos fictícios foram validados em 26/12/2026, e a verificação pública foi repetida em 30/12/2026. Agendamento e cancelamento com a conta de paciente existente ainda não foram concluídos; veja [Front-end no GitHub Pages](#front-end-no-github-pages).
 - **Dados de validação em produção:** permanece um paciente fictício criado durante a validação de cadastro/login em 26/12/2026; não há endpoint ou procedimento de exclusão autorizado para removê-lo.
 - **Validação de produção manual:** a suíte automatizada usa H2 em memória; não há testes automatizados contra o PostgreSQL de produção nem contra o Render.
 
