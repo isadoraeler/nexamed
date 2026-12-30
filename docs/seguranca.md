@@ -13,7 +13,7 @@ As referências utilizadas são:
 
 O OWASP Top 10 é um documento de conscientização sobre os riscos mais críticos de segurança em aplicações web, e não um checklist completo de segurança. As classificações usadas neste documento são: **mitigado**, **parcial**, **não implementado** e **não verificado**.
 
-A revisão foi iniciada sobre a branch `main` no commit `1807f75` em 30/12/2026 e registrada após o merge da PR #89 (`74ccb8a`), sem executar operações de escrita em produção.
+A revisão foi iniciada sobre a branch `main` no commit `1807f75` em 30/12/2026 e registrada após os merges das PRs #89 (`74ccb8a`) e #90 (`e8bf1f7`), sem executar operações de escrita em produção.
 
 ## 2. Visão geral de segurança
 
@@ -47,7 +47,7 @@ Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 | A07 Authentication Failures | Parcial | BCrypt, mensagem genérica, JWT com expiração e limitador de tentativas; sem MFA, recuperação/troca de senha, revogação de token e limitador em memória/fail-open |
 | A08 Software or Data Integrity Failures | Parcial | Assinatura JWT, releitura do usuário no banco, CI e hash do termo LGPD; sem assinatura de artefatos/imagens, SBOM ou proteção criptográfica da auditoria |
 | A09 Security Logging and Alerting Failures | Parcial | Auditoria de eventos de negócio e login, restrita a `ADMIN` e limitada a 10.000 registros; sem alertas/monitoramento e sem auditoria de ações administrativas |
-| A10 Mishandling of Exceptional Conditions | Parcial | Tratamento de 400, 401, 403, 404, 409 e 429, validação e rollback transacional; sem handler genérico para `Exception.class`, sem teste de erro inesperado e limitador fail-open |
+| A10 Mishandling of Exceptional Conditions | Parcial | Tratamento de 400, 401, 403, 404, 405, 409, 415, 429 e 500 genérico, logs de erro e rollback transacional; sem correlação/alertas de erros 500 e limitador fail-open |
 
 ### A01 — Broken Access Control
 
@@ -367,16 +367,17 @@ Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 **O que o sistema faz**
 
 - Centraliza o tratamento de erros em `ApiExceptionHandler` para validação (400 com erros por campo), parâmetro inválido (400), parâmetro obrigatório ausente (400), corpo JSON inválido (400 genérico), conflito (409), recurso não encontrado (404), regra de negócio (400), autenticação (401 genérico), acesso negado (403 genérico), muitas tentativas (429 com `Retry-After` quando aplicável), fuso inválido (400) e consentimento LGPD inválido (400).
+- Converte exceções inesperadas em HTTP 500 com a mensagem genérica `Erro interno do servidor` e registra os detalhes técnicos somente no log do servidor. Erros HTTP do Spring MVC, como 405 e 415, mantêm o status original e cabeçalhos aplicáveis, com corpo genérico; os tratamentos específicos de 401 e 403 são preservados.
 - Usa `HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)` para requisições sem autenticação em rotas protegidas.
 - Valida entradas com Bean Validation e converte erros de parsing de data/hora em `FusoHorarioInvalidoException`.
 - Usa transações nos serviços de escrita; os testes verificam rollback de consulta, status e cadastro de paciente quando a auditoria falha.
-- Em falhas do limitador de login, preserva o fluxo de autenticação (fail-open), libera reservas pendentes e registra aviso; exceções inesperadas na autenticação são propagadas e não convertidas em 401/429.
-- Em exceções de validação, não expõe stack trace nem detalhes do parser ao cliente.
+- Em falhas do limitador de login, preserva o fluxo de autenticação (fail-open), libera reservas pendentes e registra aviso; exceções inesperadas na autenticação não são convertidas em 401/429 e retornam 500 genérico.
+- Em exceções de validação e em exceções inesperadas, não expõe stack trace nem detalhes internos ao cliente.
 
 **Evidências**
 
 - `backend/src/main/java/com/nexamed/api/erro/ApiExceptionHandler.java` e classes de exceção em `backend/src/main/java/com/nexamed/api/erro/`.
-- `backend/src/test/java/com/nexamed/api/erro/ApiExceptionHandlerTest.java` e `ConsentimentoLgpdInvalidoExceptionTest.java`.
+- `backend/src/test/java/com/nexamed/api/erro/ApiExceptionHandlerTest.java`, `ApiExceptionHandlerErroInesperadoTest.java` e `ConsentimentoLgpdInvalidoExceptionTest.java`.
 - `backend/src/test/java/com/nexamed/api/auth/AuthControllerRateLimitTest.java` — fail-open, exceções inesperadas, cancelamento de reserva e `Retry-After`.
 - `backend/src/test/java/com/nexamed/api/consulta/ConsultaAuditoriaTransacionalIntegracaoTest.java` e `paciente/PacienteConsentimentoAuditoriaIntegracaoTest.java` — rollback transacional.
 - `backend/src/test/java/com/nexamed/api/consulta/AgendamentoServiceTest.java` e `DisponibilidadeServiceTest.java` — validação de data/hora, fuso e regras de negócio.
@@ -384,10 +385,9 @@ Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 
 **Lacunas**
 
-- Não foi encontrado `@ExceptionHandler(Exception.class)`; exceções inesperadas não têm um formato padronizado garantido pela API e seguem o tratamento padrão do Spring Boot (resposta 500), sem teste específico para esse caso.
+- O tratamento de exceções inesperadas registra a exceção em log com SLF4J, mas não há logs estruturados, correlação de requisições ou alertas automáticos para erros 500; a cobertura automatizada usa `MockMvc` e não exercita um servidor HTTP real/PostgreSQL.
 - O fail-open do limitador de login prioriza disponibilidade; enquanto o limitador estiver falhando, tentativas de login ficam sem limitação.
 - O limitador é local à instância e não possui mecanismo de coordenação distribuída.
-- Não há logs estruturados, correlação de requisições ou alertas para erros 500.
 - A validação de entrada cobre os DTOs principais, mas não há validação de dígito verificador de CPF nem rate limit no cadastro público.
 
 ## 4. LGPD
@@ -487,7 +487,7 @@ As limitações abaixo foram confirmadas no código, nos testes, nas configuraç
 - **Banco e schema:** `ddl-auto=update` no perfil PostgreSQL, sem migrações versionadas (Flyway/Liquibase); perfil padrão com `show-sql=true`; não há suíte automatizada contra PostgreSQL real.
 - **Concorrência:** existem testes de concorrência com H2 em memória para agendamentos, transições de consulta e reservas do limitador; eles não substituem testes contra PostgreSQL/Compose.
 - **Auditoria:** eventos limitados a login, consentimento e consultas; ações administrativas não são auditadas; tentativas bloqueadas (429) não são auditadas; limite de 10.000 registros remove os mais antigos; sem proteção de integridade, monitoramento ou alertas.
-- **Exceções:** não há handler genérico para `Exception.class` nem teste para erro inesperado; o fail-open do limitador privilegia disponibilidade.
+- **Exceções:** exceções inesperadas retornam 500 genérico e são registradas em log; erros HTTP do Spring MVC preservam o status e 401/403 mantêm tratamentos específicos; não há correlação/alertas de erros 500 e o fail-open do limitador privilegia disponibilidade.
 - **LGPD:** direitos de acesso, correção, eliminação, portabilidade e retirada de consentimento não estão automatizados; não há política de retenção para pacientes/consultas nem canal formal de atendimento ao titular.
 - **Cadeia de suprimentos:** Actions sem pinagem por SHA e imagens sem digest; sem CodeQL/SAST, SBOM, assinatura de imagens ou verificação de vulnerabilidades em CI; `dependabot_security_updates` desabilitado; `secret_scanning_non_provider_patterns` e `secret_scanning_validity_checks` desabilitados; Maven Wrapper sem checksum da distribuição.
 - **Produção:** em 30/12/2026 foram validados o site e a API públicos, o botão de conexão, o CORS, os 401 sem token, os logs de 7 dias, o commit implantado `07acdc0` e o banco Render PostgreSQL `nexamed-db` `Available` com expiração em 23/01/2027. Dados fictícios de demonstração, login administrativo/painel e login/agenda dos médicos foram registrados em 26/12/2026 em `docs/deploy.md`; em 30/12/2026 não houve nova entrada de senhas, então a auditoria autenticada (`GET /auditoria?acao=LOGIN_FALHA`), o agendamento/cancelamento e a persistência após reinício controlado não foram repetidos e permanecem pendentes na issue #20. O ciclo real de hibernação/cold start também permanece sem validação controlada.
@@ -550,3 +550,4 @@ Esta seção registra a revisão do histórico Git executada em 30/12/2026, sem 
 |---|---|---|
 | 30/12/2026 | 1.0 | Criação do documento com revisão do código, configurações, Docker, workflows, testes automatizados e estado público do repositório no GitHub. |
 | 30/12/2026 | 1.1 | Registro da revisão do histórico Git, alertas do GitHub, logs do Render, validade do banco de produção e limitações da validação autenticada. |
+| 30/12/2026 | 1.2 | Implementação do tratamento genérico de exceções inesperadas com HTTP 500, registros em log e preservação de erros HTTP do Spring MVC e de 401/403. |

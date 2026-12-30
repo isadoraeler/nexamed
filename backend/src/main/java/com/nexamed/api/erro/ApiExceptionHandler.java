@@ -1,14 +1,18 @@
 
 package com.nexamed.api.erro;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -18,6 +22,10 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+    private static final String MENSAGEM_ERRO_INTERNO = "Erro interno do servidor";
+    private static final String MENSAGEM_REQUISICAO_INVALIDA = "Requisição inválida";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> tratarValidacao(MethodArgumentNotValidException ex) {
@@ -97,7 +105,7 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("mensagem", "Você não tem permissão para realizar esta operação"));
     }
-        @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> tratarCorpoInvalido(HttpMessageNotReadableException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
             .body(Map.of("mensagem", "Corpo da requisição inválido"));
@@ -107,5 +115,25 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String, String>> tratarParametroAusente(MissingServletRequestParameterException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
             .body(Map.of("mensagem", "Parâmetro obrigatório ausente: " + ex.getParameterName()));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, String>> tratarErroInesperado(Exception ex) {
+        if (ex instanceof ErrorResponse erroHttp) {
+            HttpStatusCode status = erroHttp.getStatusCode();
+            if (status.is5xxServerError()) {
+                log.error("Erro HTTP interno ao processar requisição", ex);
+                return ResponseEntity.status(status)
+                        .headers(erroHttp.getHeaders())
+                        .body(Map.of("mensagem", MENSAGEM_ERRO_INTERNO));
+            }
+            return ResponseEntity.status(status)
+                    .headers(erroHttp.getHeaders())
+                    .body(Map.of("mensagem", MENSAGEM_REQUISICAO_INVALIDA));
+        }
+
+        log.error("Erro inesperado ao processar requisição", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("mensagem", MENSAGEM_ERRO_INTERNO));
     }
 }

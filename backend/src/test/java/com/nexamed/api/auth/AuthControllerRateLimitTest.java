@@ -30,7 +30,6 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -112,17 +111,6 @@ class AuthControllerRateLimitTest {
         MockHttpServletRequest requisicao = new MockHttpServletRequest();
         requisicao.setRemoteAddr(ip);
         return requisicao;
-    }
-
-    private Throwable causaNaCadeia(Throwable lancada, Class<?> tipo) {
-        Throwable atual = lancada;
-        while (atual != null) {
-            if (tipo.isInstance(atual)) {
-                return atual;
-            }
-            atual = atual.getCause();
-        }
-        return null;
     }
 
     @Test
@@ -481,16 +469,14 @@ class AuthControllerRateLimitTest {
     }
 
     @Test
-    void excecaoInesperadaNaoEhConvertidaEm401Nem429() {
+    void excecaoInesperadaNaoEhConvertidaEm401Nem429ERetorna500() throws Exception {
         IllegalStateException original = new IllegalStateException("erro inesperado");
         when(authenticationManager.authenticate(any())).thenThrow(original);
 
-        Throwable lancada = assertThrows(Throwable.class,
-                () -> mockMvc.perform(login(EMAIL, SENHA, IP)));
+        mockMvc.perform(login(EMAIL, SENHA, IP))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.mensagem").value("Erro interno do servidor"));
 
-        Throwable encontrada = causaNaCadeia(lancada, IllegalStateException.class);
-        assertNotNull(encontrada);
-        assertSame(original, encontrada);
         assertEquals(0, limitador.quantidadeDeEntradas());
         verifyNoInteractions(auditoriaService);
     }
