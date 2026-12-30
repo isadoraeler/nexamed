@@ -8,7 +8,7 @@ Este documento registra como o backend do NexaMed está publicado no Render e co
 - **Web Service:** `nexamed-api` (`srv-dcmsfol6e07s73duee0g`), instância `Free`, região Virginia (US East)
 - **Banco:** PostgreSQL gerenciado `nexamed-db` (`dpg-dcmpobrtqb8s73anpufg-a`), PostgreSQL 18.7, instância `Free`, região Virginia (US East)
 - **Repositório/branch:** `isadoraeler/nexamed`, branch `main`
-- **Último deploy de código verificado no backend:** commit `07acdc0` (PR #82), status `Live` no painel do Render em 30/12/2026, com 6 deploys registrados; commits posteriores até `74ccb8a` são de documentação e não geraram novo deploy no painel até a verificação
+- **Deploy de código verificado no backend:** após o merge da PR #91 (A10), o painel do Render exibiu o deploy do commit `042324c` como `Live` em 30/12/2026, com 7 deploys registrados, e o teste de conexão publicado foi repetido com sucesso. A verificação pública anterior, antes desse deploy, havia registrado o último deploy bem-sucedido `07acdc0` (PR #82), com 6 deploys e os commits posteriores de documentação sem novo deploy até aquele momento
 - **Publicação do front-end:** PR #80 mesclado em `edc0e0f`; workflow `Publicar front-end (GitHub Pages)` concluído com sucesso em 26/12/2026 (run `52004702659`)
 
 > ⚠️ Projeto acadêmico e de portfólio. Use somente dados fictícios. O plano gratuito do Render hiberna a instância após inatividade e o banco PostgreSQL gratuito expira em 23/01/2027. Veja [Limitações e pendências](#limitações-e-pendências).
@@ -164,20 +164,21 @@ Observações de integridade:
 - Nenhuma senha, token ou outro segredo foi registrado neste documento ou nos commits.
 - Não foram alterados dados reais nem executado `scripts/preparar-teste.ps1` em produção.
 
-### Verificação pública e somente leitura em 30/12/2026
+### Verificação pública e validação do deploy do A10 em 30/12/2026
 
 | Verificação | Procedimento | Resultado observado |
 |---|---|---|
 | Site e assets no GitHub Pages | `GET` em `/nexamed/`, `/index.html`, `/login.html`, `/cadastro.html`, `/css/style.css`, `/js/config.js` e `/js/api.js` | Todos `200 OK`; `config.js` usa `https://nexamed-api.onrender.com` fora de localhost e `DORME: true` |
-| Conexão do front-end com a API | Página inicial publicada e botão "Testar conexão" em navegador | `API conectada! Termo LGPD, versão 1.0.` |
+| Conexão do front-end com a API | Página inicial publicada e botão "Testar conexão" em navegador, antes e depois do deploy do A10 | `API conectada! Termo LGPD, versão 1.0.` nas duas verificações |
 | API pública e cabeçalhos | `GET /termo-lgpd` com `Origin: https://isadoraeler.github.io` | `200 OK`, versão `1.0`, hash SHA-256 com 64 caracteres, CORS `https://isadoraeler.github.io`, HSTS e `X-Content-Type-Options: nosniff` |
+| Erro HTTP público do A10 | `POST /login` com `Content-Type: text/plain`, sem autenticar nem persistir dados | `415 Unsupported Media Type`, cabeçalho `Accept: application/json, application/*+json`, corpo genérico `{"mensagem":"Requisição inválida"}` sem detalhes internos; `GET /termo-lgpd` permaneceu `200 OK` |
 | Rotas protegidas sem token | `GET /especialidades`, `/medicos`, `/medicos/1/horarios`, `/me`, `/consultas` e `/auditoria?acao=LOGIN_FALHA` | Todas `401 Unauthorized` |
 | Disponibilidade sem token | `GET /medicos/1/horarios-disponiveis?data=...` e `/medicos/2/horarios-disponiveis?data=...` para `2027-01-04`, `2027-01-05` e `2027-01-29` | Todas `401 Unauthorized` |
 | CORS | Preflight `OPTIONS /termo-lgpd` com origem permitida e com origem desconhecida | Origem permitida `200 OK` com `access-control-allow-origin: https://isadoraeler.github.io` e métodos `GET,POST,PUT,PATCH,OPTIONS`; origem desconhecida `403 Forbidden` |
 | Páginas protegidas no navegador | Acesso direto a `admin.html`, `agenda.html`, `agendar.html` e `consultas.html` sem sessão | Redirecionamento para `login.html`; `cadastro.html` carregou normalmente |
 | Console do navegador | Carregamento do site publicado | Único erro: `404` para `/favicon.ico`, recurso estático ausente sem impacto na aplicação |
 | Logs do Render | Serviço `nexamed-api`, janela `Last 7 days`, pesquisa por `ERROR`, `WARN`, `Exception`, `eyJ`, `Bearer`, `senha`, `password`, `secret`, `token`, `CPF`, `@`, `login`, `paciente`, `admin`, `auditoria`, `jdbc`, falhas de conexão, timeout e exceções SQL | Nenhuma correspondência; entradas visíveis de inicialização normais (`INFO`, PostgreSQL 18.7), sem segredos ou dados pessoais |
-| Painel do Render | Serviço `nexamed-api` e banco `nexamed-db` | Serviço `Live`, último deploy bem-sucedido `07acdc0` (PR #82), 6 deploys; banco PostgreSQL 18.7 `Available`, 4,96% de 1 GB usado, expiração em 23/01/2027 |
+| Painel do Render | Serviço `nexamed-api` e banco `nexamed-db` | Antes do merge do A10: último deploy bem-sucedido `07acdc0` (PR #82), 6 deploys. Após o merge da PR #91: deploy do commit `042324c` com status `Live`, 7 deploys; banco PostgreSQL 18.7 `Available`, 4,96% de 1 GB usado, expiração em 23/01/2027 |
 | Auditoria autenticada | `GET /auditoria?acao=LOGIN_FALHA` com conta administrativa | Não executada em 30/12/2026 porque as senhas das contas de teste não estavam disponíveis no ambiente seguro e não houve nova entrada de credenciais; sem token a rota retornou `401` |
 
 ### Verificações autenticadas pendentes

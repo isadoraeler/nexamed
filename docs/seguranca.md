@@ -374,6 +374,11 @@ Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 - Em falhas do limitador de login, preserva o fluxo de autenticação (fail-open), libera reservas pendentes e registra aviso; exceções inesperadas na autenticação não são convertidas em 401/429 e retornam 500 genérico.
 - Em exceções de validação e em exceções inesperadas, não expõe stack trace nem detalhes internos ao cliente.
 
+**Verificação em produção (30/12/2026)**
+
+- Após o merge da PR #91, o painel do Render exibiu o deploy do commit `042324c` como `Live` (7 deploys) e o botão "Testar conexão" do site publicado retornou `API conectada! Termo LGPD, versão 1.0.`.
+- Uma requisição pública `POST /login` com `Content-Type: text/plain` retornou `415 Unsupported Media Type`, cabeçalho `Accept` com os tipos JSON aceitos e corpo genérico `{"mensagem":"Requisição inválida"}`, sem detalhes internos e sem executar autenticação ou persistir dados; `GET /termo-lgpd` permaneceu `200 OK`.
+
 **Evidências**
 
 - `backend/src/main/java/com/nexamed/api/erro/ApiExceptionHandler.java` e classes de exceção em `backend/src/main/java/com/nexamed/api/erro/`.
@@ -490,7 +495,7 @@ As limitações abaixo foram confirmadas no código, nos testes, nas configuraç
 - **Exceções:** exceções inesperadas retornam 500 genérico e são registradas em log; erros HTTP do Spring MVC preservam o status e 401/403 mantêm tratamentos específicos; não há correlação/alertas de erros 500 e o fail-open do limitador privilegia disponibilidade.
 - **LGPD:** direitos de acesso, correção, eliminação, portabilidade e retirada de consentimento não estão automatizados; não há política de retenção para pacientes/consultas nem canal formal de atendimento ao titular.
 - **Cadeia de suprimentos:** Actions sem pinagem por SHA e imagens sem digest; sem CodeQL/SAST, SBOM, assinatura de imagens ou verificação de vulnerabilidades em CI; `dependabot_security_updates` desabilitado; `secret_scanning_non_provider_patterns` e `secret_scanning_validity_checks` desabilitados; Maven Wrapper sem checksum da distribuição.
-- **Produção:** em 30/12/2026 foram validados o site e a API públicos, o botão de conexão, o CORS, os 401 sem token, os logs de 7 dias, o commit implantado `07acdc0` e o banco Render PostgreSQL `nexamed-db` `Available` com expiração em 23/01/2027. Dados fictícios de demonstração, login administrativo/painel e login/agenda dos médicos foram registrados em 26/12/2026 em `docs/deploy.md`; em 30/12/2026 não houve nova entrada de senhas, então a auditoria autenticada (`GET /auditoria?acao=LOGIN_FALHA`), o agendamento/cancelamento e a persistência após reinício controlado não foram repetidos e permanecem pendentes na issue #20. O ciclo real de hibernação/cold start também permanece sem validação controlada.
+- **Produção:** em 30/12/2026 foram validados o site e a API públicos, o botão de conexão, o CORS, os 401 sem token, os logs de 7 dias, o banco Render PostgreSQL `nexamed-db` `Available` com expiração em 23/01/2027 e os deploys `07acdc0` (verificação inicial) e `042324c` (após o A10), ambos `Live` no painel. Dados fictícios de demonstração, login administrativo/painel e login/agenda dos médicos foram registrados em 26/12/2026 em `docs/deploy.md`; em 30/12/2026 não houve nova entrada de senhas, então a auditoria autenticada (`GET /auditoria?acao=LOGIN_FALHA`), o agendamento/cancelamento e a persistência após reinício controlado não foram repetidos e permanecem pendentes na issue #20. O ciclo real de hibernação/cold start também permanece sem validação controlada.
 - **Banco gratuito:** o painel do Render confirmou em 30/12/2026 a expiração do PostgreSQL gratuito para 23/01/2027, status `Available` e 4,96% de 1 GB usado; não foi localizada rotina de backup configurada.
 - **Escopo do documento:** esta revisão não é auditoria independente, pentest ou parecer jurídico; os dados de demonstração são fictícios e o sistema não deve receber dados pessoais reais.
 
@@ -550,4 +555,4 @@ Esta seção registra a revisão do histórico Git executada em 30/12/2026, sem 
 |---|---|---|
 | 30/12/2026 | 1.0 | Criação do documento com revisão do código, configurações, Docker, workflows, testes automatizados e estado público do repositório no GitHub. |
 | 30/12/2026 | 1.1 | Registro da revisão do histórico Git, alertas do GitHub, logs do Render, validade do banco de produção e limitações da validação autenticada. |
-| 30/12/2026 | 1.2 | Implementação do tratamento genérico de exceções inesperadas com HTTP 500, registros em log e preservação de erros HTTP do Spring MVC e de 401/403. |
+| 30/12/2026 | 1.2 | Implementação do tratamento genérico de exceções inesperadas com HTTP 500, registros em log e preservação de erros HTTP do Spring MVC e de 401/403; verificação do deploy `042324c` no Render e do teste de conexão publicado. |
