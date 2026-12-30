@@ -13,7 +13,7 @@ As referências utilizadas são:
 
 O OWASP Top 10 é um documento de conscientização sobre os riscos mais críticos de segurança em aplicações web, e não um checklist completo de segurança. As classificações usadas neste documento são: **mitigado**, **parcial**, **não implementado** e **não verificado**.
 
-A revisão foi feita sobre a branch `main` no commit `1807f75`, em 30/12/2026, sem executar operações de escrita em produção.
+A revisão foi iniciada sobre a branch `main` no commit `1807f75` em 30/12/2026 e registrada após o merge da PR #89 (`74ccb8a`), sem executar operações de escrita em produção.
 
 ## 2. Visão geral de segurança
 
@@ -30,7 +30,7 @@ O NexaMed é uma API REST Spring Boot com front-end estático em HTML, CSS e Jav
 - CI com testes do backend e construção da imagem Docker; publicação do front-end pelo GitHub Pages.
 - Secret scanning e push protection habilitados no GitHub na data da revisão.
 
-As limitações e os pontos ainda não verificados estão detalhados nas seções 3, 5 e 6. A validação autenticada de produção (login administrativo, dados de demonstração, persistência e hibernação) continua pendente na issue #20 e não foi executada neste trabalho.
+As limitações e os pontos ainda não verificados estão detalhados nas seções 3, 5 e 6. Em 30/12/2026 foram feitas verificações públicas e somente leitura da produção, dos logs, do painel do Render e do GitHub. A validação autenticada de produção com nova entrada de senhas, a auditoria autenticada (`GET /auditoria?acao=LOGIN_FALHA`), o agendamento/cancelamento e a persistência após reinício controlado permanecem sem repetição nesta data por indisponibilidade das credenciais de teste no ambiente; o histórico de 26/12/2026 está registrado em `docs/deploy.md`.
 
 Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 
@@ -81,7 +81,7 @@ Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 
 - Os testes de autorização cobrem a matriz por perfil, mas não há teste HTTP de integração com dois pacientes reais ou dois médicos reais tentando acessar dados um do outro. A verificação de propriedade é feita por consultas com o e-mail autenticado e por testes unitários com repositório mockado.
 - Não há isolamento adicional no banco (como row-level security); a proteção depende da camada de aplicação.
-- Não há validação autenticada das rotas administrativas em produção nesta etapa; isso permanece na issue #20.
+- A validação autenticada das rotas administrativas não foi repetida em 30/12/2026 porque as senhas das contas de teste não estavam disponíveis no ambiente; login administrativo, `/me` e painel administrativo foram validados em 26/12/2026 conforme `docs/deploy.md`, enquanto a auditoria autenticada permanece pendente na issue #20.
 
 ### A02 — Security Misconfiguration
 
@@ -118,7 +118,7 @@ Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 - O perfil padrão de desenvolvimento mantém `spring.jpa.show-sql=true`.
 - A lista padrão de origens inclui `localhost`/`127.0.0.1`; a documentação de deploy registra que a produção mantém essas origens locais junto com o domínio do GitHub Pages. Isso amplia a lista de origens permitidas em produção.
 - Na verificação read-only da API do GitHub em 30/12/2026, `dependabot_security_updates`, `secret_scanning_non_provider_patterns` e `secret_scanning_validity_checks` estavam desabilitados.
-- A configuração viva do Render (variáveis, commit implantado e banco ativo) não foi auditada nesta etapa; a confirmação permanece na issue #20.
+- Em 30/12/2026 o painel do Render foi consultado somente em leitura: serviço `nexamed-api` `Live`, último deploy bem-sucedido no commit `07acdc0` (PR #82), 6 deploys; banco `nexamed-db` `Available`, PostgreSQL 18.7, 4,96% de 1 GB usado e expiração exibida em 23/01/2027. Os valores das variáveis de ambiente não foram abertos nesta verificação.
 - Pode haver configuração duplicada de `spring.jpa.open-in-view=false` em `application.properties`; não altera o comportamento efetivo, mas é um ponto de manutenção.
 
 ### A03 — Software Supply Chain Failures
@@ -150,7 +150,7 @@ Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 - O `maven-wrapper.properties` não informa checksum SHA-256 da distribuição Maven baixada.
 - Não há workflow de CodeQL/SAST, geração de SBOM, verificação de vulnerabilidades de dependências em CI, assinatura de imagens ou atestação de proveniência.
 - `dependabot_security_updates` estava desabilitado na verificação de 30/12/2026; as atualizações de versão dependem dos PRs semanais do Dependabot e de revisão/merge humano.
-- A revisão do histórico Git em busca de segredos está pendente para o Dia 30/12/2026 e não foi realizada nesta etapa.
+- O histórico Git foi revisado em 30/12/2026 sem encontrar segredo real; a comparação exata com os valores secretos reais de produção não foi possível porque eles não estavam disponíveis no ambiente (ver seção específica).
 
 ### A04 — Cryptographic Failures
 
@@ -324,7 +324,7 @@ Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 - Não há assinatura digital nem cadeia de hash nos registros de auditoria; eles podem ser alterados ou removidos por quem tem acesso ao banco/aplicação.
 - O termo atual está na versão `1.0`; não há fluxo de publicação/reconsentimento para novas versões além da lista em código.
 - O CI não executa os testes Node.js do front-end nem valida o conteúdo publicado no GitHub Pages.
-- O commit efetivamente implantado no Render não foi confirmado nesta etapa; a documentação registra um último deploy verificado anterior e a confirmação está pendente na issue #20.
+- Em 30/12/2026 o painel do Render exibia o serviço `Live` com último deploy bem-sucedido no commit `07acdc0` (PR #82), 6 deploys no total; os commits posteriores até `74ccb8a` eram de documentação e não havia novo deploy registrado no painel até a verificação.
 
 ### A09 — Security Logging and Alerting Failures
 
@@ -452,7 +452,7 @@ O atendimento, se necessário, precisa ser definido e executado manualmente pelo
 
 - Não há política automática de retenção para pacientes, médicos e consultas.
 - A auditoria mantém no máximo 10.000 registros por padrão, removendo os mais antigos ao ultrapassar o limite.
-- A documentação de deploy registra que o banco PostgreSQL gratuito do Render tem expiração prevista para 23/01/2027; essa informação não foi reconfirmada no painel nesta etapa e permanece como pendência da issue #20.
+- O painel do Render reconfirmou em 30/12/2026 que o banco PostgreSQL gratuito `nexamed-db` está `Available`, com 4,96% de 1 GB usado, e expira em 23/01/2027, sendo excluído se não houver upgrade.
 - Não foi verificada uma rotina de backup ou de recuperação de dados.
 
 ### Limitações da implementação LGPD
@@ -474,7 +474,7 @@ O atendimento, se necessário, precisa ser definido e executado manualmente pelo
 | Atacante de rede | Interceptar ou alterar tráfego entre navegador, API e banco | HTTPS nos provedores (Render e GitHub Pages); HSTS observado no Render na documentação anterior; JWT assinado; CORS sem credenciais | Criptografia em repouso e TLS da conexão JDBC não foram verificadas; sem pinning (não esperado em aplicação web); ambiente local usa HTTP |
 | Site de terceiros | Chamar a API a partir de outra origem ou explorar configuração de CORS | CORS com lista fechada, sem `*` e sem credenciais; preflight e origem desconhecida bloqueados; token fica em `sessionStorage` da origem do front-end, não em cookie | Origens locais aparecem permitidas na configuração documentada de produção; XSS no front-end poderia ler o token; sem CSP |
 | Script injetado (XSS) | Executar JavaScript na origem do front-end para ler o token ou manipular a interface | Front-end revisado usa `textContent`/DOM e não apresenta `innerHTML`, `eval` ou `document.write`; token em `sessionStorage` | Sem CSP no GitHub Pages; sem testes automatizados de XSS/E2E; qualquer XSS futura poderia acessar o token e a sessão |
-| Vazamento de segredos | Obter `JWT_SECRET`, credenciais do banco ou senha administrativa para comprometer a API/banco | Segredos lidos de variáveis de ambiente; `.env` ignorado; `.env.example` com placeholders; nenhum segredo real encontrado nos arquivos versionados revisados; secret scanning e push protection habilitados; logs de inicialização não mostram valores | Revisão do histórico Git pendente para o Dia 30/12/2026; sem rotação de chave JWT; sem secret scanning de padrões não provedores/validade; configuração do Render não auditada nesta etapa; sem rotação documentada de credenciais |
+| Vazamento de segredos | Obter `JWT_SECRET`, credenciais do banco ou senha administrativa para comprometer a API/banco | Segredos lidos de variáveis de ambiente; `.env` ignorado; `.env.example` com placeholders; nenhum segredo real encontrado nos arquivos versionados nem no histórico revisado em 30/12/2026; secret scanning e push protection habilitados; logs verificados não mostram valores | A comparação exata com os valores reais de produção não foi possível por indisponibilidade desses valores no ambiente; sem rotação de chave JWT; sem secret scanning de padrões não provedores/validade; valores das variáveis do Render não foram abertos; sem rotação documentada de credenciais |
 
 ## 6. Limitações conhecidas
 
@@ -490,14 +490,63 @@ As limitações abaixo foram confirmadas no código, nos testes, nas configuraç
 - **Exceções:** não há handler genérico para `Exception.class` nem teste para erro inesperado; o fail-open do limitador privilegia disponibilidade.
 - **LGPD:** direitos de acesso, correção, eliminação, portabilidade e retirada de consentimento não estão automatizados; não há política de retenção para pacientes/consultas nem canal formal de atendimento ao titular.
 - **Cadeia de suprimentos:** Actions sem pinagem por SHA e imagens sem digest; sem CodeQL/SAST, SBOM, assinatura de imagens ou verificação de vulnerabilidades em CI; `dependabot_security_updates` desabilitado; `secret_scanning_non_provider_patterns` e `secret_scanning_validity_checks` desabilitados; Maven Wrapper sem checksum da distribuição.
-- **Produção:** a validação autenticada de produção, os dados fictícios de demonstração, a persistência após reinicialização, a confirmação do commit implantado, das variáveis e do banco ativo (Render PostgreSQL ou eventual Neon) e o comportamento de hibernação/cold start permanecem pendentes na issue #20.
-- **Banco gratuito:** a documentação registra expiração prevista do PostgreSQL gratuito do Render para 23/01/2027 e não foi localizada rotina de backup configurada; a situação atual deve ser confirmada no painel antes de ser tratada como definitiva.
+- **Produção:** em 30/12/2026 foram validados o site e a API públicos, o botão de conexão, o CORS, os 401 sem token, os logs de 7 dias, o commit implantado `07acdc0` e o banco Render PostgreSQL `nexamed-db` `Available` com expiração em 23/01/2027. Dados fictícios de demonstração, login administrativo/painel e login/agenda dos médicos foram registrados em 26/12/2026 em `docs/deploy.md`; em 30/12/2026 não houve nova entrada de senhas, então a auditoria autenticada (`GET /auditoria?acao=LOGIN_FALHA`), o agendamento/cancelamento e a persistência após reinício controlado não foram repetidos e permanecem pendentes na issue #20. O ciclo real de hibernação/cold start também permanece sem validação controlada.
+- **Banco gratuito:** o painel do Render confirmou em 30/12/2026 a expiração do PostgreSQL gratuito para 23/01/2027, status `Available` e 4,96% de 1 GB usado; não foi localizada rotina de backup configurada.
 - **Escopo do documento:** esta revisão não é auditoria independente, pentest ou parecer jurídico; os dados de demonstração são fictícios e o sistema não deve receber dados pessoais reais.
+
+## Revisão do histórico do Git (30/12/2026)
+
+Esta seção registra a revisão do histórico Git executada em 30/12/2026, sem reescrever o histórico nem fazer force push.
+
+### Escopo analisado
+
+- `git log --all --oneline`: **284 commits** analisados no histórico local, incluindo branches e referências disponíveis.
+- Foram inspecionados **405 blobs únicos** (399 blobs de texto) e o inventário de arquivos atual e histórico.
+- A varredura cobriu o histórico completo e o estado atual do repositório. O script usado e o resultado sanitizado ficaram fora do repositório, na pasta de evidências do Dia 30.
+
+### Busca por valores reais
+
+- Os valores reais de produção (`JWT_SECRET`, `ADMIN_SENHA`, `DB_SENHA` e senhas dos médicos de teste) não estavam disponíveis em disco, variáveis de ambiente ou sessão no momento da revisão; portanto, **não foi possível comparar os valores exatos do Render** contra o histórico.
+- Os valores locais do `.env` (ambiente local de desenvolvimento, não produção) para `JWT_SECRET`, `ADMIN_SENHA` e `POSTGRES_PASSWORD` foram comparados em memória: **nenhuma ocorrência** em nenhum commit ou blob.
+- O segredo JWT conhecido de testes em `backend/src/test/resources/application.properties` foi encontrado somente nesse arquivo de fixture (251 ocorrências de commit/caminho) e classificado como **segredo fictício de teste**, não como vazamento de produção.
+- As senhas públicas de teste documentadas (`Medico1234` e `Senha1234`) apareceram em testes, documentação e `scripts/preparar-teste.ps1`, classificadas como **credenciais fictícias documentadas**, sem indício de uso em produção.
+
+### Varredura por padrões
+
+- Foram encontradas **24 correspondências** de padrões de atribuição de segredo longo, todas classificadas como **falso positivo** ou fixture de teste:
+  - `backend/mvnw` e `backend/mvnw.cmd`: variáveis do Maven Wrapper (`token`, `password`);
+  - `AuthController.java`, `JwtAuthenticationFilter.java`, `frontend/js/api.js`, `frontend/js/admin.js`, `frontend/js/cadastro.js`, `frontend/js/login.js` e testes: atribuições de variáveis/objetos com nomes `token`/`senha` contendo código ou valores de exemplo;
+  - `backend/src/test/resources/application.properties`: segredo fictício de teste já identificado.
+- Não foram encontrados: tokens JWT reais, chaves privadas, tokens GitHub, chaves AWS, URLs de banco com senha ou atribuições de segredo real nos commits analisados.
+- A validação do scanner foi feita na branch temporária local `temp/teste-varredura`, com um valor falso de `api_key` em commit próprio (`3e5474312a302bfc3c5bfca08d01829dc39ab2af`). O scanner detectou a correspondência; a branch e o commit foram excluídos localmente, o arquivo não permaneceu e nada foi enviado ao remoto.
+
+### Arquivos sensíveis
+
+- Nenhum arquivo dos padrões verificados foi encontrado no histórico nem no estado atual: `.env`, `.pem`, `.key`, `.p12`, `.jks`, `.pfx`, `.log`, `application-local.properties`, `application-secret.properties`, `.sqlite`, `.db` e `target/`.
+- O `.env.example` contém apenas placeholders e o `.env` local está ignorado pelo Git.
+
+### Alertas e configuração do GitHub (30/12/2026)
+
+- **Secret scanning:** 0 alertas abertos e 0 no total; `secret_scanning` e `secret_scanning_push_protection` habilitados.
+- **Padrões não provedores e validade:** `secret_scanning_non_provider_patterns` e `secret_scanning_validity_checks` desabilitados; a alteração não foi feita por falta de autorização específica e fica registrada como decisão pendente.
+- **Dependabot alerts:** 1 alerta aberto de severidade **alta** — `GHSA-j78m-9g88-c867` / `CVE-2026-142242`, "JWT vulnerable to memory exhaustion through unbounded JWE decompression", em `maven/io.jsonwebtoken:jjwt-impl` (`backend/pom.xml`, faixa `<= 0.13.0`), **sem versão corrigida disponível**; 0 alertas dispensados, corrigidos ou auto-dispensados.
+- **PRs abertas do Dependabot:** #84 (`checkout` 4→7), #85 (`configure-pages` 5→6), #86 (`deploy-pages` 4→5), #87 (`upload-pages-artifact` 4→5) e #88 (`maven-wrapper` 3.3.4→3.4.0), todas com checks verdes (`Imagem Docker (build)`, `Testes (Java 21)` e `test`). Não foram mescladas porque não corrigem a vulnerabilidade alta sem versão corrigida e não houve justificativa técnica para atualização indiscriminada.
+- `dependabot_security_updates` permaneceu desabilitado; a ativação e o tratamento dos padrões de secret scanning dependem de decisão da responsável.
+
+### Logs do Render
+
+- No painel do serviço `nexamed-api`, na janela **Last 7 days** em 30/12/2026, foram pesquisados termos como `ERROR`, `WARN`, `Exception`, `eyJ`, `Bearer`, `senha`, `password`, `secret`, `token`, `CPF`, `@`, `login`, `paciente`, `admin`, `auditoria`, `jdbc`, `Connection refused`, `timeout`, `Hikari`, `SQLException`, `PSQLException` e `Caused by`.
+- Não houve correspondência para nenhum desses termos na janela consultada. Os logs de inicialização visíveis registraram entradas normais de `INFO`, incluindo versão do banco PostgreSQL 18.7 e configuração de pool, sem valores de variáveis, senhas, tokens ou dados pessoais.
+- A consulta reflete a janela e a retenção disponíveis no painel naquele momento; não é uma auditoria de logs históricos além desse período.
+
+### Auditoria autenticada
+
+- `GET /auditoria?acao=LOGIN_FALHA` sem token retornou `401 Unauthorized` em 30/12/2026.
+- Não foi possível executar a consulta autenticada de auditoria em 30/12/2026 porque as senhas das contas de teste não estavam disponíveis no ambiente seguro e não houve nova entrada de credenciais. Assim, não há conclusão sobre tentativas de login registradas nessa data; a verificação permanece pendente na issue #20.
 
 ## 7. Histórico de revisões
 
 | Data | Revisão | Descrição |
 |---|---|---|
 | 30/12/2026 | 1.0 | Criação do documento com revisão do código, configurações, Docker, workflows, testes automatizados e estado público do repositório no GitHub. |
-
-Revisão do histórico do Git em busca de segredos: pendente para o Dia 30/12/2026.
+| 30/12/2026 | 1.1 | Registro da revisão do histórico Git, alertas do GitHub, logs do Render, validade do banco de produção e limitações da validação autenticada. |
