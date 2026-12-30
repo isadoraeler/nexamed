@@ -199,6 +199,7 @@ Os testes cobrem as regras de negócio, a segurança de acesso (401 e 403) e a c
 |---|---|
 | [`docs/api.md`](docs/api.md) | Todas as rotas, perfis, status e formato dos erros |
 | [`docs/seguranca.md`](docs/seguranca.md) | Checklist do OWASP Top 10, LGPD, limitações e modelo de ameaças |
+| [SECURITY.md](SECURITY.md) | Como reportar uma vulnerabilidade |
 | [`docs/testes.md`](docs/testes.md) | Regras de negócio cobertas pelos testes e limitações |
 | [`docs/deploy.md`](docs/deploy.md) | Deploy no Render e no GitHub Pages |
 
