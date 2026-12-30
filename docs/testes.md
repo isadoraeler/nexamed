@@ -31,7 +31,7 @@ node test/timezone.test.js
 
 Esses scripts de front-end são executados manualmente e não fazem parte do workflow Maven do backend. Resultados atuais: `api.test.js` com 12 verificações aprovadas (configuração local/produção, despertar da API, retry apenas de GET, métodos de escrita sem repetição, 401 e concorrência); `cadastro-lgpd.test.js` com 13 verificações aprovadas; `timezone.test.js` com 33 verificações aprovadas (11 verificações em cada um dos fusos UTC, America/New_York e America/Sao_Paulo), incluindo ano de 4 dígitos, ano incompleto no campo de data, virada de dia/ano e offsets.
 
-Na execução local de 26/12/2026, a suíte do backend teve 346 testes aprovados (0 falhas, 0 erros). Em 30/12/2026, após o tratamento genérico de erros 500 e seus testes, a suíte teve 357 testes aprovados (0 falhas, 0 erros); os workflows `CI` e `Backend Tests` dos PRs #80 e #90 concluíram com sucesso. Esses resultados automatizados não substituem a validação manual em produção descrita abaixo.
+Na execução local de 26/12/2026, a suíte do backend teve 346 testes aprovados (0 falhas, 0 erros). Em 30/12/2026, após o tratamento genérico de erros 500 e seus testes, a suíte teve 357 testes aprovados (0 falhas, 0 erros); os checks de CI dos PRs #80, #90, #91 e #92 concluíram com sucesso. Esses resultados automatizados não substituem a validação manual em produção descrita abaixo.
 
 ## Tabela de regras de negócio e classes de teste
 
@@ -88,7 +88,7 @@ As verificações foram executadas contra o site <https://isadoraeler.github.io/
 | Login médico e agenda | Login dos dois médicos fictícios e carregamento da agenda em 26/12/2026 | Validados para ambos os médicos |
 | Agendamento e cancelamento | Abertura de `agendar.html` antes e depois dos dados de demonstração em 26/12/2026 | Antes dos dados, `GET /especialidades` retornou `[]`; depois, o agendamento e o cancelamento não foram concluídos porque as credenciais do paciente fictício não foram armazenadas |
 | Rotas protegidas e disponibilidade | `GET /especialidades`, `/medicos`, `/medicos/1/horarios`, `/medicos/{1,2}/horarios-disponiveis`, `/me`, `/consultas` e `/auditoria?acao=LOGIN_FALHA` sem token em 30/12/2026 | Todas retornaram `401 Unauthorized` |
-| Logs e painel do Render | Janela `Last 7 days` do serviço `nexamed-api` e painéis do serviço e do banco `nexamed-db` em 30/12/2026 | Sem correspondências para erros, exceções, segredos ou dados pessoais; serviço `Live`, último deploy `07acdc0` (PR #82), 6 deploys; banco PostgreSQL 18.7 `Available`, 4,96% de 1 GB usado, expiração em 23/01/2027 |
+| Logs e painel do Render | Janela `Last 7 days` do serviço `nexamed-api` e painéis do serviço e do banco `nexamed-db` em 30/12/2026 | Sem correspondências para erros, exceções, segredos ou dados pessoais; na verificação inicial, serviço `Live` com deploy `07acdc0` (PR #82) e 6 deploys; após o A10, serviço `Live` com deploy `042324c` (PR #91) e 7 deploys; banco PostgreSQL 18.7 `Available`, 4,96% de 1 GB usado, expiração em 23/01/2027 |
 | Despertar após inatividade | Observação durante as validações e cobertura automatizada em `api.test.js` | A API respondeu normalmente durante os testes; não houve espera controlada de spin-down/spin-up no Render, então o ciclo real de hibernação permanece sem validação em produção |
 | Console do navegador | Carregamento do site publicado em 30/12/2026 | Único erro: `404` em `/favicon.ico`, recurso estático ausente que não afeta a aplicação |
 
