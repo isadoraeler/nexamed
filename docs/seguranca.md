@@ -13,7 +13,7 @@ As referências utilizadas são:
 
 O OWASP Top 10 é um documento de conscientização sobre os riscos mais críticos de segurança em aplicações web, e não um checklist completo de segurança. As classificações usadas neste documento são: **mitigado**, **parcial**, **não implementado** e **não verificado**.
 
-A revisão foi iniciada sobre a branch `main` no commit `1807f75` em 30/12/2026 e registrada após os merges das PRs #89 (`74ccb8a`) e #90 (`e8bf1f7`), sem executar operações de escrita em produção.
+A revisão foi iniciada sobre a branch `main` no commit `1807f75` em 30/12/2026 e registrada após os merges das PRs #89 (`74ccb8a`) e #90 (`e8bf1f7`), sendo complementada após as PRs #91 (`042324c`, tratamento A10) e #92 (`73fdc0e`, registro do deploy), sem executar operações de escrita em produção.
 
 ## 2. Visão geral de segurança
 
@@ -118,7 +118,7 @@ Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 - O perfil padrão de desenvolvimento mantém `spring.jpa.show-sql=true`.
 - A lista padrão de origens inclui `localhost`/`127.0.0.1`; a documentação de deploy registra que a produção mantém essas origens locais junto com o domínio do GitHub Pages. Isso amplia a lista de origens permitidas em produção.
 - Na verificação read-only da API do GitHub em 30/12/2026, `dependabot_security_updates`, `secret_scanning_non_provider_patterns` e `secret_scanning_validity_checks` estavam desabilitados.
-- Em 30/12/2026 o painel do Render foi consultado somente em leitura: serviço `nexamed-api` `Live`, último deploy bem-sucedido no commit `07acdc0` (PR #82), 6 deploys; banco `nexamed-db` `Available`, PostgreSQL 18.7, 4,96% de 1 GB usado e expiração exibida em 23/01/2027. Os valores das variáveis de ambiente não foram abertos nesta verificação.
+- Em 30/12/2026 o painel do Render foi consultado somente em leitura: após o merge da PR #91 (A10), o serviço `nexamed-api` estava `Live` com o deploy do commit `042324c` e 7 deploys registrados (antes desse merge, a verificação inicial registrou o último deploy bem-sucedido `07acdc0`, PR #82, com 6 deploys); o banco `nexamed-db` estava `Available`, PostgreSQL 18.7, com 4,96% de 1 GB usado e expiração exibida em 23/01/2027. Os valores das variáveis de ambiente não foram abertos nesta verificação.
 - Pode haver configuração duplicada de `spring.jpa.open-in-view=false` em `application.properties`; não altera o comportamento efetivo, mas é um ponto de manutenção.
 
 ### A03 — Software Supply Chain Failures
@@ -324,7 +324,7 @@ Para relatar uma vulnerabilidade, consulte [`SECURITY.md`](../SECURITY.md).
 - Não há assinatura digital nem cadeia de hash nos registros de auditoria; eles podem ser alterados ou removidos por quem tem acesso ao banco/aplicação.
 - O termo atual está na versão `1.0`; não há fluxo de publicação/reconsentimento para novas versões além da lista em código.
 - O CI não executa os testes Node.js do front-end nem valida o conteúdo publicado no GitHub Pages.
-- Em 30/12/2026 o painel do Render exibia o serviço `Live` com último deploy bem-sucedido no commit `07acdc0` (PR #82), 6 deploys no total; os commits posteriores até `74ccb8a` eram de documentação e não havia novo deploy registrado no painel até a verificação.
+- Em 30/12/2026 o painel do Render exibia o serviço `Live` com o deploy do commit `042324c` (PR #91, A10) e 7 deploys no total, após a verificação inicial ter registrado o último deploy bem-sucedido `07acdc0` (PR #82) com 6 deploys; o merge posterior da PR #92 (`73fdc0e`, apenas documentação) não gerou novo deploy até a verificação final.
 
 ### A09 — Security Logging and Alerting Failures
 
